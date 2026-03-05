@@ -59,6 +59,11 @@ jobs:
           # darwin arm64 (Apple Silicon)
           GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_darwin_arm64" "${MAIN_PKG}"
 
+      - name: Install zip
+        run: |
+         sudo apt-get update
+         sudo apt-get install -y zip
+          
       - name: Archive Assets
         shell: bash
         run: |
