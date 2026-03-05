@@ -30,7 +30,7 @@ jobs:
         id: ver
         shell: bash
         run: |
-          set -euo pipefall
+          set -euo pipefail
           # Automatic Tag (v2026.03.05+<sha>)
           DATE="$(date -u +%Y.%m.%d)"
           SHA="$(git rev-parse --short=12 HEAD)"
