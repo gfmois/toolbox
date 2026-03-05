@@ -1,11 +1,11 @@
 package core
 
 const (
-	CommandHelp     = "help"
-	CommandDiscover = "discover"
-	CommandPlugins  = "plugins"
+	CommandHelp    = "help"
+	CommandPlugins = "plugins"
 
-	CommandPluginsList = "list"
+	CommandPluginsDiscover = "discover"
+	CommandPluginsList     = "list"
 
 	PluginPrefix = "toolbox-"
 	MetadataFlag = "--toolbox-meta"

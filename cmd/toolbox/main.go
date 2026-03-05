@@ -15,17 +15,13 @@ func main() {
 }
 
 func run(args []string) int {
-	ctx := context.Background()
 	if len(args) == 0 {
 		core.PrintHelp()
 		return 1
 	}
 
-	db, err := sqlite.Open(config.DBPath())
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: sqlite disabled: %s\n", err)
-		db = nil
-	}
+	ctx := context.Background()
+	db := openDB()
 	if db != nil {
 		defer func() { _ = db.Close() }()
 	}
@@ -38,49 +34,81 @@ func run(args []string) int {
 		core.PrintHelp()
 		return 0
 
-	case core.CommandDiscover:
-		plugins, err := app.DiscoverPlugins(ctx)
+	case core.CommandPlugins:
+		return handlePluginsCommand(ctx, app, args[1:])
+
+	default:
+		return runPlugin(ctx, app, command, args[1:])
+	}
+}
+
+func openDB() *sqlite.DB {
+	db, err := sqlite.Open(config.DBPath())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: sqlite disabled: %s\n", err)
+		return nil
+	}
+
+	return db
+}
+
+func runDiscover(ctx context.Context, app *core.App) int {
+	plugins, err := app.DiscoverPlugins(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+
+	for _, p := range plugins {
+		fmt.Println(p.Name)
+	}
+
+	return 0
+}
+
+func handlePluginsCommand(ctx context.Context, app *core.App, args []string) int {
+	if len(args) == 0 {
+		core.PrintPluginsHelp()
+		return 1
+	}
+
+	switch strings.ToLower(args[0]) {
+	case core.CommandHelp:
+		core.PrintPluginsHelp()
+		return 0
+
+	case core.CommandPluginsDiscover:
+		return runDiscover(ctx, app)
+
+	case core.CommandPluginsList:
+		if app.DB == nil {
+			fmt.Fprintln(os.Stderr, "sqlite is disabled")
+			return 1
+		}
+
+		plugins, err := sqlite.ListPlugins(ctx, app.DB.SQL)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
+
 		for _, p := range plugins {
 			fmt.Println(p.Name)
 		}
 		return 0
 
-	case core.CommandPlugins:
-		if len(args) < 2 {
-			core.PrintPluginsHelp()
-			return 1
-		}
-
-		subcommand := strings.ToLower(args[1])
-		if subcommand == "" {
-			core.PrintPluginsHelp()
-		}
-
-		switch subcommand {
-		case core.CommandPluginsList:
-			plugins, err := sqlite.ListPlugins(ctx, app.DB.SQL)
-			if err != nil {
-				return 0
-			}
-
-			for _, p := range plugins {
-				fmt.Println(p.Name)
-			}
-			return 0
-		}
-
-		return 0
-
 	default:
-		code, err := app.ExecPlugin(ctx, command, args[1:])
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-		return code
+		core.PrintPluginsHelp()
+		return 1
 	}
+}
+
+func runPlugin(ctx context.Context, app *core.App, command string, args []string) int {
+	code, err := app.ExecPlugin(ctx, command, args)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+
+	return code
 }
