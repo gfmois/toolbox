@@ -1,0 +1,126 @@
+name: Release Toolbox
+
+on:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: docker
+
+    env:
+      APP_NAME: toolbox
+      MAIN_PKG: ./cmd/toolbox
+      CGO_ENABLED: 0
+
+    steps:
+      - name: Checkout
+        uses: https://github.com/actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.x"
+          cache: true
+
+      - name: Compute version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefall
+          # Automatic Tag (v2026.03.05+<sha>)
+          DATE="$(date -u +%Y.%m.%d)"
+          SHA="$(git rev-parse --short=12 HEAD)"
+          TAG="v${DATE}-${SHA}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Build (linux/windows/darwin)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          
+          # linux amd64
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_linux_amd64" "${MAIN_PKG}"
+
+          # linux arm64
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_linux_arm64" "${MAIN_PKG}"
+          
+          # windows amd64
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_windows_amd64.exe" "${MAIN_PKG}"
+
+          # darwin amd64
+          GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_darwin_amd64" "${MAIN_PKG}"
+
+          # darwin arm64 (Apple Silicon)
+          GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_darwin_arm64" "${MAIN_PKG}"
+
+      - name: Archive Assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum * > SHA256SUMS.txt || shasum -a 256 * > SHA256SUMS.txt
+          
+          # Packing by OS
+          tar -czf "${APP_NAME}_${TAG}_linux_amd64.tar.gz" "${APP_NAME}_linux_amd64"
+          tar -czf "${APP_NAME}_${TAG}_linux_arm64.tar.gz" "${APP_NAME}_linux_arm64"
+          tar -czf "${APP_NAME}_${TAG}_darwin_amd64.tar.gz" "${APP_NAME}_darwin_amd64"
+          tar -czf "${APP_NAME}_${TAG}_darwin_arm64.tar.gz" "${APP_NAME}_darwin_arm64"
+          zip -q "${APP_NAME}_${TAG}_windows_amd64.zip" "${APP_NAME}_windows_amd64.exe"
+
+      - name: Install gitea CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.gitea.com/tea/main/tea-linux-amd64 -o /usr/local/bin/tea
+          chmod +x /usr/local/bin/tea
+          tea --version || true
+
+      - name: Create release and upload assets
+        env:
+          FORGEJO_SERVER_URL: ${{ forgejo.server_url }}
+          FORGEJO_REPOSITORY: ${{ forgejo.repository }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          REPO="${FORGEJO_REPOSITORY}"
+          if [ -z "${REPO:-}" ]; then
+            REPO="$(git remote get-url origin | sed -E 's#(https?://|git@)[^/:]+[:/](.+?)(\.git)?$#\2#')"
+          fi
+          
+          # Configure tea
+          export TEA_SERVER_URL="${FORGEJO_SERVER_URL:-}"
+          export TEA_TOKEN="${RELEASE_TOKEN}"
+          
+          if [ -z "${TEA_SERVER_URL:-}" ]; then
+            ORIGIN="$(git remote get-url origin)"
+            if echo "$ORIGIN" | grep -q '^http'; then
+              TEA_SERVER_URL="$(echo "$ORIGIN" | sed -E 's#(https?://[^/]+)/.*#\1#')"
+            fi
+            export TEA_SERVER_URL
+          fi
+          
+          echo "Server: ${TEA_SERVER_URL}"
+          echo "Repo:   ${REPO}"
+          echo "Tag:    ${TAG}"
+          
+          # Release
+          tea release create \
+            --repo "${REPO}" \
+            --tag "${TAG}" \
+            --title "${TAG}" \
+            --note "Automated build from main @ $(git rev-parse HEAD)" \
+            || true
+          
+          # Upload Assets
+          tea release assets add \
+            --repo "${REPO}" \
+            --tag "${TAG}" \
+            dist/*.tar.gz dist/*.zip dist/SHA256SUMS.txt

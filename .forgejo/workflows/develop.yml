@@ -1,0 +1,85 @@
+name: Bump version on develop
+
+on:
+  push:
+    branches: ["develop"]
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: docker
+
+    steps:
+      - name: Checkout
+        uses: https://github.com/actions/checkout@v5
+        with:
+          fetch-deps: 0
+
+      - name: Bump VERSION (path)
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          # Skip if commit contains [skip ci]
+           MSG="$(git log -1 --pretty=%B)"
+          if echo "$MSG" | grep -qi '\[skip ci\]'; then
+            echo "Skip bump: commit already marked [skip ci]"
+            exit 0
+          fi
+          
+          # Ensure VERSION
+          if [ ! -f VERSION ]; then
+            echo "0.1.0" > VERSION
+          fi
+          
+          VER="$(tr -d ' \n\r\t' < VERSION)"
+          if ! echo "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid VERSION: '$VER' (expected: X.Y.Z)"
+            exit 1
+          fi
+          
+          MAJ="$(echo "$VER" | cut -d. -f1)"
+          MIN="$(echo "$VER" | cut -d. -f2)"
+          PAT="$(echo "$VER" | cut -d. -f3)"
+          PAT=$((PAT + 1))
+          
+          NEW="${MAJ}.${MIN}.${PAT}"
+          echo "$NEW" > VERSION
+
+          echo "Bumped $VER -> $NEW"
+          git status --porcelain
+
+      - name: Commit changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          
+          git config user.name "forgejo-actions"
+          git config user.email "actions@local"
+          
+          git add VERSION
+          git commit -m "chore(version): bump to $(cat VERSION) [skip ci]"
+
+      - name: Push back to develop
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          ORIGIN="$(git remote get-url origin)"
+          if echo "$ORIGIN" | grep -q '^http'; then
+            AUTHED="$(echo "$ORIGIN" | sed -E "s#^https?://#https://oauth2:${PUSH_TOKEN}@#")"
+          else
+            HOST="$(echo "$ORIGIN" | sed -E 's#^git@([^:]+):.*#\1#')"
+            PATH="$(echo "$ORIGIN" | sed -E 's#^git@[^:]+:(.*)$#\1#')"
+            AUTHED="https://oauth2:${PUSH_TOKEN}@${HOST}/${PATH}"
+          fi
+          
+          git push "$AUTHED" HEAD:develop

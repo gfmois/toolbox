@@ -1,15 +1,18 @@
 package core
 
-import "fmt"
+import "toolbox-cli/internal/ui"
 
 func PrintHelp() {
-	fmt.Println("Usage: toolbox <command> [arguments]")
+	ui.PrintHelp("Toolbox", "toolbox <command> [arguments]", []ui.HelpItem{
+		{Name: CommandHelp, Description: "print this help message"},
+		{Name: CommandPlugins, Description: "manage plugin discovery and listing"},
+	})
 }
 
 func PrintPluginsHelp() {
-	fmt.Println("Usage: toolbox plugins <command> [arguments]")
-	fmt.Println()
-	fmt.Println("Available commands:")
-	fmt.Println("  help - print this help message")
-	fmt.Println("  list - print all available plugins")
+	ui.PrintHelp("Plugins", "toolbox plugins <command> [arguments]", []ui.HelpItem{
+		{Name: CommandHelp, Description: "print this help message"},
+		{Name: CommandPluginsDiscover, Description: "scan the filesystem for plugins"},
+		{Name: CommandPluginsList, Description: "print discovered plugins from sqlite"},
+	})
 }

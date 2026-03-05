@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
 	"toolbox-cli/internal/config"
 	"toolbox-cli/internal/core"
 	"toolbox-cli/internal/storage/sqlite"
+	"toolbox-cli/internal/ui"
 )
 
 func main() {
@@ -45,7 +45,7 @@ func run(args []string) int {
 func openDB() *sqlite.DB {
 	db, err := sqlite.Open(config.DBPath())
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: sqlite disabled: %s\n", err)
+		ui.PrintWarning("sqlite disabled: %v", err)
 		return nil
 	}
 
@@ -55,13 +55,15 @@ func openDB() *sqlite.DB {
 func runDiscover(ctx context.Context, app *core.App) int {
 	plugins, err := app.DiscoverPlugins(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		ui.PrintError("%v", err)
 		return 1
 	}
 
+	names := make([]string, 0, len(plugins))
 	for _, p := range plugins {
-		fmt.Println(p.Name)
+		names = append(names, p.Name)
 	}
+	ui.PrintNames("Discovered Plugins", names)
 
 	return 0
 }
@@ -82,19 +84,21 @@ func handlePluginsCommand(ctx context.Context, app *core.App, args []string) int
 
 	case core.CommandPluginsList:
 		if app.DB == nil {
-			fmt.Fprintln(os.Stderr, "sqlite is disabled")
+			ui.PrintError("sqlite is disabled")
 			return 1
 		}
 
 		plugins, err := sqlite.ListPlugins(ctx, app.DB.SQL)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			ui.PrintError("%v", err)
 			return 1
 		}
 
+		names := make([]string, 0, len(plugins))
 		for _, p := range plugins {
-			fmt.Println(p.Name)
+			names = append(names, p.Name)
 		}
+		ui.PrintNames("Stored Plugins", names)
 		return 0
 
 	default:
@@ -106,7 +110,7 @@ func handlePluginsCommand(ctx context.Context, app *core.App, args []string) int
 func runPlugin(ctx context.Context, app *core.App, command string, args []string) int {
 	code, err := app.ExecPlugin(ctx, command, args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		ui.PrintError("%v", err)
 		return 1
 	}
 
