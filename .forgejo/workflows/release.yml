@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://dl.gitea.com/tea/main/tea-linux-amd64 -o /usr/local/bin/tea
+          curl -fsSL https://dl.gitea.com/tea/main/tea-main-linux-amd64 -o /usr/local/bin/tea
           chmod +x /usr/local/bin/tea
           tea --version || true
 
