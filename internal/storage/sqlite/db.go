@@ -32,7 +32,9 @@ func Open(path string) (*DB, error) {
 	return &DB{SQL: db}, nil
 }
 
-func (d *DB) Close() error { return d.SQL.Close() }
+func (d *DB) Close() error {
+	return d.SQL.Close()
+}
 
 func getDsn(path string) string {
 	return "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"

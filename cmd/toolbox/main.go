@@ -5,8 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"toolbox-cli/internal/app"
+	"toolbox-cli/internal/cli"
 	"toolbox-cli/internal/config"
-	"toolbox-cli/internal/core"
 	"toolbox-cli/internal/storage/sqlite"
 	"toolbox-cli/internal/ui"
 )
@@ -17,7 +18,7 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		core.PrintHelp()
+		cli.PrintHelp()
 		return 1
 	}
 
@@ -27,19 +28,19 @@ func run(args []string) int {
 		defer func() { _ = db.Close() }()
 	}
 
-	app := core.NewApp(db)
+	application := app.NewApp(db)
 	command := strings.ToLower(args[0])
 
 	switch command {
-	case core.CommandHelp:
-		core.PrintHelp()
+	case cli.CommandHelp:
+		cli.PrintHelp()
 		return 0
 
-	case core.CommandPlugins:
-		return handlePluginsCommand(ctx, app, args[1:])
+	case cli.CommandPlugins:
+		return handlePluginsCommand(ctx, application, args[1:])
 
 	default:
-		return runPlugin(ctx, app, command, args[1:])
+		return runPlugin(ctx, application, command, args[1:])
 	}
 }
 
@@ -64,7 +65,7 @@ func ensureDBFile(path string) error {
 		return err
 	}
 
-	file, err := os.OpenFile(path, os.O_CREATE, 0o644)
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return err
 	}
@@ -72,8 +73,8 @@ func ensureDBFile(path string) error {
 	return file.Close()
 }
 
-func runDiscover(ctx context.Context, app *core.App) int {
-	plugins, err := app.DiscoverPlugins(ctx)
+func runDiscover(ctx context.Context, application *app.App) int {
+	plugins, err := application.DiscoverPlugins(ctx)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return 1
@@ -83,32 +84,27 @@ func runDiscover(ctx context.Context, app *core.App) int {
 	for _, p := range plugins {
 		names = append(names, p.Name)
 	}
-	ui.PrintNames("Discovered Plugins", names)
 
+	ui.PrintNames("Discovered Plugins", names)
 	return 0
 }
 
-func handlePluginsCommand(ctx context.Context, app *core.App, args []string) int {
+func handlePluginsCommand(ctx context.Context, application *app.App, args []string) int {
 	if len(args) == 0 {
-		core.PrintPluginsHelp()
+		cli.PrintPluginsHelp()
 		return 1
 	}
 
 	switch strings.ToLower(args[0]) {
-	case core.CommandHelp:
-		core.PrintPluginsHelp()
+	case cli.CommandHelp:
+		cli.PrintPluginsHelp()
 		return 0
 
-	case core.CommandPluginsDiscover:
-		return runDiscover(ctx, app)
+	case cli.CommandPluginsDiscover:
+		return runDiscover(ctx, application)
 
-	case core.CommandPluginsList:
-		if app.DB == nil {
-			ui.PrintError("sqlite is disabled")
-			return 1
-		}
-
-		plugins, err := sqlite.ListPlugins(ctx, app.DB.SQL)
+	case cli.CommandPluginsList:
+		plugins, err := application.ListPlugins(ctx)
 		if err != nil {
 			ui.PrintError("%v", err)
 			return 1
@@ -118,17 +114,18 @@ func handlePluginsCommand(ctx context.Context, app *core.App, args []string) int
 		for _, p := range plugins {
 			names = append(names, p.Name)
 		}
+
 		ui.PrintNames("Stored Plugins", names)
 		return 0
 
 	default:
-		core.PrintPluginsHelp()
+		cli.PrintPluginsHelp()
 		return 1
 	}
 }
 
-func runPlugin(ctx context.Context, app *core.App, command string, args []string) int {
-	code, err := app.ExecPlugin(ctx, command, args)
+func runPlugin(ctx context.Context, application *app.App, command string, args []string) int {
+	code, err := application.ExecPlugin(ctx, command, args)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return 1

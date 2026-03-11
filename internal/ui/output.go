@@ -62,23 +62,38 @@ func PrintHelp(title string, usage string, items []HelpItem) {
 		}
 	}
 
-	fmt.Fprint(os.Stdout, b.String())
+	_, err := fmt.Fprint(os.Stdout, b.String())
+	if err != nil {
+		return
+	}
 }
 
 func PrintNames(title string, names []string) {
 	if title != "" {
-		fmt.Fprintln(os.Stdout, titleStyle.Render(title))
+		_, err := fmt.Fprintln(os.Stdout, titleStyle.Render(title))
+		if err != nil {
+			return
+		}
 	}
 
 	for _, name := range names {
-		fmt.Fprintln(os.Stdout, itemStyle.Render("• "+name))
+		_, err := fmt.Fprintln(os.Stdout, itemStyle.Render("• "+name))
+		if err != nil {
+			return
+		}
 	}
 }
 
 func PrintWarning(format string, args ...any) {
-	fmt.Fprintln(os.Stderr, warnStyle.Render("warning")+" "+mutedStyle.Render(fmt.Sprintf(format, args...)))
+	_, err := fmt.Fprintln(os.Stderr, warnStyle.Render("warning")+" "+mutedStyle.Render(fmt.Sprintf(format, args...)))
+	if err != nil {
+		return
+	}
 }
 
 func PrintError(format string, args ...any) {
-	fmt.Fprintln(os.Stderr, errorStyle.Render("error")+" "+mutedStyle.Render(fmt.Sprintf(format, args...)))
+	_, err := fmt.Fprintln(os.Stderr, errorStyle.Render("error")+" "+mutedStyle.Render(fmt.Sprintf(format, args...)))
+	if err != nil {
+		return
+	}
 }
