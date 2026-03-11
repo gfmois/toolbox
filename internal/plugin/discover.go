@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 type DiscoverOptions struct {
@@ -21,12 +22,15 @@ func DiscoverPluginsFromFs(opts DiscoverOptions) ([]Plugin, error) {
 	}
 
 	plugins := make([]Plugin, 0, len(entries))
+	seen := make(map[string]string)
+
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
 
-		pluginDir := opts.RootDir + string(os.PathSeparator) + entry.Name()
+		pluginDir := filepath.Join(opts.RootDir, entry.Name())
+
 		manifest, err := LoadManifest(pluginDir)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -44,6 +48,12 @@ func DiscoverPluginsFromFs(opts DiscoverOptions) ([]Plugin, error) {
 			return nil, fmt.Errorf("build plugin from %q: %w", pluginDir, err)
 		}
 
+		key := commandKey(p.Namespace, p.ID)
+		if prev, exists := seen[key]; exists {
+			return nil, fmt.Errorf("duplicate plugin command %q in %q and %q", p.FullCommand(), prev, pluginDir)
+		}
+		seen[key] = pluginDir
+
 		plugins = append(plugins, p)
 	}
 
@@ -59,4 +69,11 @@ func ensurePluginsDir(path string) error {
 	}
 
 	return nil
+}
+
+func commandKey(namespace, id string) string {
+	if namespace == "" {
+		return id
+	}
+	return namespace + "/" + id
 }

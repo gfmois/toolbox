@@ -24,7 +24,7 @@ func Open(path string) (*DB, error) {
 		return nil, err
 	}
 
-	if err := migrate(context.Background(), db); err != nil {
+	if err := migrate(context.Background(), db, false); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -34,6 +34,10 @@ func Open(path string) (*DB, error) {
 
 func (d *DB) Close() error {
 	return d.SQL.Close()
+}
+
+func (d *DB) Migrate(ctx context.Context) error {
+	return migrate(ctx, d.SQL, true)
 }
 
 func getDsn(path string) string {

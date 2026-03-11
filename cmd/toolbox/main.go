@@ -42,11 +42,14 @@ func run(args []string) int {
 		cli.PrintHelp(version)
 		return 0
 
+	case cli.CommandDB:
+		return handleDbCommand(ctx, version, application, args[1:])
+
 	case cli.CommandPlugins:
 		return handlePluginsCommand(ctx, application, args[1:])
 
 	default:
-		return runPlugin(ctx, application, command, args[1:])
+		return runPlugin(ctx, application, args)
 	}
 }
 
@@ -146,8 +149,8 @@ func handlePluginsCommand(ctx context.Context, application *app.App, args []stri
 	}
 }
 
-func runPlugin(ctx context.Context, application *app.App, command string, args []string) int {
-	code, err := application.ExecPlugin(ctx, command, args)
+func runPlugin(ctx context.Context, application *app.App, args []string) int {
+	code, err := application.ExecPlugin(ctx, args)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return 1
@@ -168,4 +171,19 @@ func getToolboxVersion() (string, error) {
 	}
 
 	return string(rawFile), nil
+}
+
+func handleDbCommand(ctx context.Context, version string, application *app.App, args []string) int {
+	if len(args) == 0 {
+		cli.PrintDBHelp(version)
+		return 1
+	}
+
+	if err := application.DB.Migrate(ctx); err != nil {
+		ui.PrintError("%v", err)
+		return 1
+	}
+
+	ui.PrintMessage("Database migrated!")
+	return 0
 }

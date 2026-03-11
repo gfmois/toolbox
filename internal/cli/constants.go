@@ -3,8 +3,11 @@ package cli
 const (
 	CommandHelp    = "help"
 	CommandPlugins = "plugin"
+	CommandDB      = "db"
 
 	CommandPluginsDiscover = "discover"
 	CommandPluginsList     = "list"
 	CommandPluginsAdd      = "add" //
+
+	CommandDBMigrate = "migrate"
 )

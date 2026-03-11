@@ -7,7 +7,12 @@ import (
 	"strings"
 )
 
-var pluginIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-_]*$`)
+var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-_]*$`)
+
+var reservedNamespaces = map[string]struct{}{
+	"help":   {},
+	"plugin": {},
+}
 
 func ValidateManifest(pluginDir string, m Manifest) error {
 	if strings.TrimSpace(m.SchemaVersion) == "" {
@@ -15,10 +20,10 @@ func ValidateManifest(pluginDir string, m Manifest) error {
 	}
 
 	if strings.TrimSpace(m.ID) == "" {
-		return fmt.Errorf("manifest: ID is required")
+		return fmt.Errorf("manifest: id is required")
 	}
 
-	if !pluginIDPattern.MatchString(m.ID) {
+	if !namePattern.MatchString(m.ID) {
 		return fmt.Errorf("manifest: invalid id %q", m.ID)
 	}
 
@@ -28,6 +33,15 @@ func ValidateManifest(pluginDir string, m Manifest) error {
 
 	if strings.TrimSpace(m.Version) == "" {
 		return fmt.Errorf("manifest: version is required")
+	}
+
+	if m.Namespace != "" {
+		if !namePattern.MatchString(m.Namespace) {
+			return fmt.Errorf("manifest: invalid namespace %q", m.Namespace)
+		}
+		if _, exists := reservedNamespaces[m.Namespace]; exists {
+			return fmt.Errorf("manifest: namespace %q is reserved", m.Namespace)
+		}
 	}
 
 	switch m.Runtime.Type {
@@ -43,22 +57,9 @@ func ValidateManifest(pluginDir string, m Manifest) error {
 		if strings.TrimSpace(m.Runtime.Command) == "" {
 			return fmt.Errorf("manifest: runtime.command is required for command runtime")
 		}
+
 	default:
 		return fmt.Errorf("manifest: unsupported runtime.type %q", m.Runtime.Type)
-	}
-
-	seen := make(map[string]struct{}, len(m.Commands))
-	for _, cmd := range m.Commands {
-		name := strings.TrimSpace(cmd.Name)
-		if name == "" {
-			return fmt.Errorf("manifest: command name is required")
-		}
-
-		if _, exists := seen[name]; exists {
-			return fmt.Errorf("manifest: duplicate command %q", name)
-		}
-
-		seen[name] = struct{}{}
 	}
 
 	return nil

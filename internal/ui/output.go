@@ -62,6 +62,8 @@ func PrintHelp(title string, usage string, items []HelpItem) {
 		}
 	}
 
+	b.WriteString("\n")
+
 	_, err := fmt.Fprint(os.Stdout, b.String())
 	if err != nil {
 		return
@@ -93,6 +95,13 @@ func PrintWarning(format string, args ...any) {
 
 func PrintError(format string, args ...any) {
 	_, err := fmt.Fprintln(os.Stderr, errorStyle.Render("error")+" "+mutedStyle.Render(fmt.Sprintf(format, args...)))
+	if err != nil {
+		return
+	}
+}
+
+func PrintMessage(format string, args ...any) {
+	_, err := fmt.Fprintln(os.Stdout, mutedStyle.Render(fmt.Sprintf(format, args...)))
 	if err != nil {
 		return
 	}

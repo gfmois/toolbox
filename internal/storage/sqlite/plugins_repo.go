@@ -10,11 +10,12 @@ func UpsertPlugin(ctx context.Context, db *sql.DB, p plugin.Plugin) error {
 	record := NewPluginRecord(p)
 
 	_, err := db.ExecContext(ctx, `
-		INSERT INTO plugin(id, name, path, mtime, size, last_seen, version, summary)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO plugin(id, name, path, namespace, mtime, size, last_seen, version, summary)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			name=excluded.name,
 			path=excluded.path,
+			namespace=excluded.namespace,
 			mtime=excluded.mtime,
 			size=excluded.size,
 			last_seen=excluded.last_seen,
@@ -24,6 +25,7 @@ func UpsertPlugin(ctx context.Context, db *sql.DB, p plugin.Plugin) error {
 		record.ID,
 		record.Name,
 		record.Path,
+		record.Namespace,
 		record.MTime,
 		record.Size,
 		record.LastSeen,
@@ -36,9 +38,9 @@ func UpsertPlugin(ctx context.Context, db *sql.DB, p plugin.Plugin) error {
 
 func ListPlugins(ctx context.Context, db *sql.DB) ([]plugin.Plugin, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, name, path, mtime, size, last_seen, version, summary
+		SELECT id, name, path, namespace, mtime, size, last_seen, version, summary
 		FROM plugin
-		ORDER BY name
+		ORDER BY namespace, name
 	`)
 	if err != nil {
 		return nil, err
@@ -52,6 +54,7 @@ func ListPlugins(ctx context.Context, db *sql.DB) ([]plugin.Plugin, error) {
 			&record.ID,
 			&record.Name,
 			&record.Path,
+			&record.Namespace,
 			&record.MTime,
 			&record.Size,
 			&record.LastSeen,

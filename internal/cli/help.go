@@ -26,3 +26,10 @@ func PrintPluginsAddHelp() {
 		{Name: "<source-dir>", Description: "path to a local plugin directory containing plugin.json"},
 	})
 }
+
+func PrintDBHelp(version string) {
+	ui.PrintHelp(fmt.Sprintf("Toolbox DB v%s", version), "toolbox db <command> [arguments]", []ui.HelpItem{
+		{Name: CommandHelp, Description: "print this help message"},
+		{Name: CommandDBMigrate, Description: "Migrate the database to the latest version"},
+	})
+}
