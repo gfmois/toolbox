@@ -43,8 +43,8 @@ func PrintHelp(title string, usage string, items []HelpItem) {
 		b.WriteString("\n")
 	}
 
-	b.WriteString(usageStyle.Render("Usage"))
 	b.WriteString("\n")
+	b.WriteString(usageStyle.Render("Usage: "))
 	b.WriteString(itemStyle.Render(usage))
 	b.WriteString("\n")
 

@@ -1,9 +1,12 @@
 package cli
 
-import "toolbox-cli/internal/ui"
+import (
+	"fmt"
+	"toolbox-cli/internal/ui"
+)
 
 func PrintHelp() {
-	ui.PrintHelp("Toolbox", "toolbox <command> [arguments]", []ui.HelpItem{
+	ui.PrintHelp(fmt.Sprintf("%s v%s", "Toolbox", "0.0.8"), "toolbox <command> [arguments]", []ui.HelpItem{
 		{Name: CommandHelp, Description: "print this help message"},
 		{Name: CommandPlugins, Description: "manage plugin discovery and listing"},
 	})
