@@ -179,11 +179,24 @@ func handleDbCommand(ctx context.Context, version string, application *app.App, 
 		return 1
 	}
 
-	if err := application.DB.Migrate(ctx); err != nil {
-		ui.PrintError("%v", err)
+	if args[0] == cli.CommandHelp {
+	}
+
+	switch args[0] {
+	case cli.CommandHelp:
+		cli.PrintDBHelp(version)
+		return 0
+	case cli.CommandDBMigrate:
+		if err := application.DB.Migrate(ctx); err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		ui.PrintMessage("Database migrated!")
+	default:
+		cli.PrintDBHelp(version)
 		return 1
 	}
 
-	ui.PrintMessage("Database migrated!")
 	return 0
 }

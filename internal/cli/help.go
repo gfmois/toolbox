@@ -9,6 +9,7 @@ func PrintHelp(version string) {
 	ui.PrintHelp(fmt.Sprintf("%s v%s", "Toolbox", version), "toolbox <command> [arguments]", []ui.HelpItem{
 		{Name: CommandHelp, Description: "print this help message"},
 		{Name: CommandPlugins, Description: "manage plugin discovery and listing"},
+		{Name: CommandDB, Description: "manage database"},
 	})
 }
 
