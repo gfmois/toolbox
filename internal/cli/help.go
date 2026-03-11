@@ -17,5 +17,12 @@ func PrintPluginsHelp() {
 		{Name: CommandHelp, Description: "print this help message"},
 		{Name: CommandPluginsDiscover, Description: "scan the filesystem for plugins"},
 		{Name: CommandPluginsList, Description: "print discovered plugins from sqlite"},
+		{Name: CommandPluginsAdd, Description: "add a new plugin"},
+	})
+}
+
+func PrintPluginsAddHelp() {
+	ui.PrintHelp("Plugins Add", "toolbox plugin add <source-dir>", []ui.HelpItem{
+		{Name: "<source-dir>", Description: "path to a local plugin directory containing plugin.json"},
 	})
 }

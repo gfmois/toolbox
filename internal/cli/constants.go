@@ -6,4 +6,5 @@ const (
 
 	CommandPluginsDiscover = "discover"
 	CommandPluginsList     = "list"
+	CommandPluginsAdd      = "add" //
 )

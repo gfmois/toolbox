@@ -124,6 +124,22 @@ func handlePluginsCommand(ctx context.Context, application *app.App, args []stri
 		ui.PrintNames("Stored Plugins", names)
 		return 0
 
+	case cli.CommandPluginsAdd:
+		pluginAddArgs := args[1:]
+		if len(pluginAddArgs) == 0 {
+			cli.PrintPluginsAddHelp()
+			return 1
+		}
+
+		installed, err := application.AddPlugin(ctx, pluginAddArgs[0], false)
+		if err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		ui.PrintNames("Installed Plugin", []string{installed.Name})
+		return 0
+
 	default:
 		cli.PrintPluginsHelp()
 		return 1
