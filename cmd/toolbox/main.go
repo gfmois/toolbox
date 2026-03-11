@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,8 +18,13 @@ func main() {
 }
 
 func run(args []string) int {
+	version, err := getToolboxVersion()
+	if err != nil {
+		return 1
+	}
+
 	if len(args) == 0 {
-		cli.PrintHelp()
+		cli.PrintHelp(version)
 		return 1
 	}
 
@@ -33,7 +39,7 @@ func run(args []string) int {
 
 	switch command {
 	case cli.CommandHelp:
-		cli.PrintHelp()
+		cli.PrintHelp(version)
 		return 0
 
 	case cli.CommandPlugins:
@@ -132,4 +138,18 @@ func runPlugin(ctx context.Context, application *app.App, command string, args [
 	}
 
 	return code
+}
+
+func getToolboxVersion() (string, error) {
+	path, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("could not get working directory: %v", err)
+	}
+
+	rawFile, err := os.ReadFile(filepath.Join(path, "VERSION"))
+	if err != nil {
+		return "", fmt.Errorf("could not read toolbox version: %v", err)
+	}
+
+	return string(rawFile), nil
 }
