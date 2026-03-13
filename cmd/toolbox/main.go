@@ -23,11 +23,6 @@ func run(args []string) int {
 		return 1
 	}
 
-	if len(args) == 0 {
-		cli.PrintHelp(version)
-		return 1
-	}
-
 	ctx := context.Background()
 	db := openDB()
 	if db != nil {
@@ -35,11 +30,22 @@ func run(args []string) int {
 	}
 
 	application := app.NewApp(db)
+	pluginsInstalled, err := sqlite.ListPlugins(ctx, application.DB.SQL)
+
+	if len(args) == 0 {
+		if err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+		cli.PrintHelp(version, pluginsInstalled)
+		return 0
+	}
+
 	command := strings.ToLower(args[0])
 
 	switch command {
 	case cli.CommandHelp:
-		cli.PrintHelp(version)
+		cli.PrintHelp(version, pluginsInstalled)
 		return 0
 
 	case cli.CommandDB:
@@ -101,7 +107,7 @@ func runDiscover(ctx context.Context, application *app.App) int {
 func handlePluginsCommand(ctx context.Context, application *app.App, args []string) int {
 	if len(args) == 0 {
 		cli.PrintPluginsHelp()
-		return 1
+		return 0
 	}
 
 	switch strings.ToLower(args[0]) {
@@ -131,7 +137,7 @@ func handlePluginsCommand(ctx context.Context, application *app.App, args []stri
 		pluginAddArgs := args[1:]
 		if len(pluginAddArgs) == 0 {
 			cli.PrintPluginsAddHelp()
-			return 1
+			return 0
 		}
 
 		installed, err := application.AddPlugin(ctx, pluginAddArgs[0], false)
@@ -143,10 +149,54 @@ func handlePluginsCommand(ctx context.Context, application *app.App, args []stri
 		ui.PrintNames("Installed Plugin", []string{installed.Name})
 		return 0
 
+	case cli.CommandPluginsInit:
+		pluginInitArgs := args[1:]
+		if len(pluginInitArgs) == 0 {
+			cli.PrintPluginsInitHelp()
+			return 0
+		}
+		if len(pluginInitArgs) > 1 {
+			cli.PrintPluginsInitHelp()
+			return 1
+		}
+
+		newPluginPath := pluginInitArgs[0]
+
+		if err := application.InitPlugin(newPluginPath); err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		ui.PrintMessage("Plugin scaffold created at %s", newPluginPath)
+		return 0
+
+	case cli.CommandPluginsRemove:
+		return runPluginsRemove(ctx, application, args[1:])
+
 	default:
 		cli.PrintPluginsHelp()
 		return 1
 	}
+}
+
+func runPluginsRemove(ctx context.Context, application *app.App, args []string) int {
+	if len(args) == 0 {
+		cli.PrintPluginsRemoveHelp()
+		return 0
+	}
+	if len(args) > 1 {
+		cli.PrintPluginsRemoveHelp()
+		return 1
+	}
+
+	pluginID := args[0]
+	if err := application.RemovePlugin(ctx, pluginID); err != nil {
+		ui.PrintError("%v", err)
+		return 1
+	}
+
+	ui.PrintMessage("Plugin removed: %s", pluginID)
+	return 0
 }
 
 func runPlugin(ctx context.Context, application *app.App, args []string) int {
@@ -176,7 +226,7 @@ func getToolboxVersion() (string, error) {
 func handleDbCommand(ctx context.Context, version string, application *app.App, args []string) int {
 	if len(args) == 0 {
 		cli.PrintDBHelp(version)
-		return 1
+		return 0
 	}
 
 	if args[0] == cli.CommandHelp {

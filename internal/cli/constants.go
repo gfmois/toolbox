@@ -7,7 +7,9 @@ const (
 
 	CommandPluginsDiscover = "discover"
 	CommandPluginsList     = "list"
-	CommandPluginsAdd      = "add" //
+	CommandPluginsAdd      = "add"
+	CommandPluginsInit     = "init"
+	CommandPluginsRemove   = "remove"
 
 	CommandDBMigrate = "migrate"
 )

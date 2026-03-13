@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0",
+  "id": "example-plugin",
+  "name": "Example Plugin",
+  "version": "0.1.0",
+  "description": "Describe what your plugin does",
+  "namespace": "",
+  "runtime": {
+    "type": "executable",
+    "entrypoint": "bin/example-plugin"
+  }
+}

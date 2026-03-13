@@ -69,3 +69,36 @@ func ListPlugins(ctx context.Context, db *sql.DB) ([]plugin.Plugin, error) {
 
 	return out, rows.Err()
 }
+
+func ListNamespaces(ctx context.Context, db *sql.DB) ([]string, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT plugin.namespace FROM plugin ORDER BY namespace
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var record PluginRecord
+		if err := rows.Scan(&record.Namespace); err != nil {
+			return nil, err
+		}
+
+		out = append(out, record.Namespace.String)
+	}
+
+	return out, rows.Err()
+}
+
+func RemovePlugin(ctx context.Context, db *sql.DB, id string) error {
+	_, err := db.ExecContext(ctx, `
+		DELETE FROM plugin WHERE id = ?
+	`, id)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

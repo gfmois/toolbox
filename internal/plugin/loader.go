@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 )
 
-const ManifestFileName = "plugin.json"
+const ManifestFileName = "manifest.json"
 
-func LoadManifest(pluginDir string) (Manifest, error) {
-	manifestPath := filepath.Join(pluginDir, ManifestFileName)
+func LoadManifest(manifestDir string) (Manifest, error) {
+	manifestPath := filepath.Join(manifestDir, ManifestFileName)
 
 	file, err := os.Open(manifestPath)
 	if err != nil {
