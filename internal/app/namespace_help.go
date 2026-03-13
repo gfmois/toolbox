@@ -3,38 +3,46 @@ package app
 import (
 	"fmt"
 	"sort"
-	"strings"
+	"toolbox-cli/internal/config"
 	"toolbox-cli/internal/plugin"
+	"toolbox-cli/internal/ui"
 )
 
 func (a *App) printNamespaceHelp(namespace string, plugins []plugin.Plugin) error {
-	var items []string
+	items := make([]ui.HelpItem, 0)
 	for _, p := range plugins {
 		if p.Namespace != namespace {
 			continue
 		}
 
-		line := p.ID
+		description := ""
 		if p.Summary != nil && *p.Summary != "" {
-			line += " - " + *p.Summary
+			description = *p.Summary
 		}
-		items = append(items, line)
+		items = append(items, ui.HelpItem{
+			Name:        p.ID,
+			Description: description,
+		})
 	}
 
 	if len(items) == 0 {
 		return fmt.Errorf("namespace not found: %s", namespace)
 	}
 
-	sort.Strings(items)
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].Name < items[j].Name
+	})
 
-	var b strings.Builder
-	b.WriteString(namespace)
-	b.WriteString(" plugins:\n")
-	for _, item := range items {
-		b.WriteString("• ")
-		b.WriteString(item)
-		b.WriteString("\n")
+	version, err := config.Version()
+	if err != nil {
+		return fmt.Errorf("could not read toolbox version: %w", err)
 	}
 
-	return fmt.Errorf("%s", strings.TrimRight(b.String(), "\n"))
+	ui.PrintHelp(
+		fmt.Sprintf("Toolbox v%s - %s plugins", version, namespace),
+		fmt.Sprintf("toolbox %s <plugin> [arguments]", namespace),
+		items,
+	)
+
+	return nil
 }

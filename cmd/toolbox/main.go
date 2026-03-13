@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,8 +17,9 @@ func main() {
 }
 
 func run(args []string) int {
-	version, err := getToolboxVersion()
+	version, err := config.Version()
 	if err != nil {
+		ui.PrintError("could not read toolbox version: %v", err)
 		return 1
 	}
 
@@ -207,20 +207,6 @@ func runPlugin(ctx context.Context, application *app.App, args []string) int {
 	}
 
 	return code
-}
-
-func getToolboxVersion() (string, error) {
-	path, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("could not get working directory: %v", err)
-	}
-
-	rawFile, err := os.ReadFile(filepath.Join(path, "VERSION"))
-	if err != nil {
-		return "", fmt.Errorf("could not read toolbox version: %v", err)
-	}
-
-	return string(rawFile), nil
 }
 
 func handleDbCommand(ctx context.Context, version string, application *app.App, args []string) int {

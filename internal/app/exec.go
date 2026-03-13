@@ -20,10 +20,13 @@ func (a *App) ExecPlugin(ctx context.Context, argv []string) (int, error) {
 		return 1, err
 	}
 
-	namespace, id, pluginArgs := resolvePluginTarget(argv)
-
+	namespace, id, pluginArgs := resolvePluginTarget(argv, plugins)
 	if id == "" && namespace != "" {
-		return 1, a.printNamespaceHelp(namespace, plugins)
+		if err := a.printNamespaceHelp(namespace, plugins); err != nil {
+			return 1, err
+		}
+
+		return 0, nil
 	}
 
 	for _, p := range plugins {
@@ -39,10 +42,24 @@ func (a *App) ExecPlugin(ctx context.Context, argv []string) (int, error) {
 	return 1, fmt.Errorf("plugin not found: %s", id)
 }
 
-func resolvePluginTarget(argv []string) (namespace string, id string, args []string) {
+func resolvePluginTarget(argv []string, plugins []plugin.Plugin) (namespace string, id string, args []string) {
 	if len(argv) == 1 {
-		return "", argv[0], nil
+		token := argv[0]
+		if namespaceExists(token, plugins) {
+			return token, "", nil
+		}
+		return "", token, nil
 	}
 
 	return argv[0], argv[1], argv[2:]
+}
+
+func namespaceExists(namespace string, plugins []plugin.Plugin) bool {
+	for _, p := range plugins {
+		if p.Namespace == namespace {
+			return true
+		}
+	}
+
+	return false
 }

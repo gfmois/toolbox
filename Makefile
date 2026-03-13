@@ -50,7 +50,7 @@ build:
 	$(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/$(APP_NAME)$(EXE) $(MAIN_PKG)
 
 run:
-	$(GO) run $(MAIN_PKG)
+	$(GO) run $(MAIN_PKG) $(ARGS)
 
 clean:
 	@$(call RM_RF,$(BIN_DIR))
