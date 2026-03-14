@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
+	"toolbox-cli/internal/app"
+	"toolbox-cli/internal/cli"
 	"toolbox-cli/internal/config"
-	"toolbox-cli/internal/core"
 	"toolbox-cli/internal/storage/sqlite"
 	"toolbox-cli/internal/ui"
 )
@@ -15,8 +17,9 @@ func main() {
 }
 
 func run(args []string) int {
-	if len(args) == 0 {
-		core.PrintHelp()
+	version, err := config.Version()
+	if err != nil {
+		ui.PrintError("could not read toolbox version: %v", err)
 		return 1
 	}
 
@@ -26,24 +29,44 @@ func run(args []string) int {
 		defer func() { _ = db.Close() }()
 	}
 
-	app := core.NewApp(db)
+	application := app.NewApp(db)
+	pluginsInstalled, err := sqlite.ListPlugins(ctx, application.DB.SQL)
+
+	if len(args) == 0 {
+		if err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+		cli.PrintHelp(version, pluginsInstalled)
+		return 0
+	}
+
 	command := strings.ToLower(args[0])
 
 	switch command {
-	case core.CommandHelp:
-		core.PrintHelp()
+	case cli.CommandHelp:
+		cli.PrintHelp(version, pluginsInstalled)
 		return 0
 
-	case core.CommandPlugins:
-		return handlePluginsCommand(ctx, app, args[1:])
+	case cli.CommandDB:
+		return handleDbCommand(ctx, version, application, args[1:])
+
+	case cli.CommandPlugins:
+		return handlePluginsCommand(ctx, application, args[1:])
 
 	default:
-		return runPlugin(ctx, app, command, args[1:])
+		return runPlugin(ctx, application, args)
 	}
 }
 
 func openDB() *sqlite.DB {
-	db, err := sqlite.Open(config.DBPath())
+	path := config.DBPath()
+	if err := ensureDBFile(path); err != nil {
+		ui.PrintWarning("sqlite disabled: %v", err)
+		return nil
+	}
+
+	db, err := sqlite.Open(path)
 	if err != nil {
 		ui.PrintWarning("sqlite disabled: %v", err)
 		return nil
@@ -52,8 +75,21 @@ func openDB() *sqlite.DB {
 	return db
 }
 
-func runDiscover(ctx context.Context, app *core.App) int {
-	plugins, err := app.DiscoverPlugins(ctx)
+func ensureDBFile(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+
+	return file.Close()
+}
+
+func runDiscover(ctx context.Context, application *app.App) int {
+	plugins, err := application.DiscoverPlugins(ctx)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return 1
@@ -63,32 +99,27 @@ func runDiscover(ctx context.Context, app *core.App) int {
 	for _, p := range plugins {
 		names = append(names, p.Name)
 	}
-	ui.PrintNames("Discovered Plugins", names)
 
+	ui.PrintNames("Discovered Plugins", names)
 	return 0
 }
 
-func handlePluginsCommand(ctx context.Context, app *core.App, args []string) int {
+func handlePluginsCommand(ctx context.Context, application *app.App, args []string) int {
 	if len(args) == 0 {
-		core.PrintPluginsHelp()
-		return 1
+		cli.PrintPluginsHelp()
+		return 0
 	}
 
 	switch strings.ToLower(args[0]) {
-	case core.CommandHelp:
-		core.PrintPluginsHelp()
+	case cli.CommandHelp:
+		cli.PrintPluginsHelp()
 		return 0
 
-	case core.CommandPluginsDiscover:
-		return runDiscover(ctx, app)
+	case cli.CommandPluginsDiscover:
+		return runDiscover(ctx, application)
 
-	case core.CommandPluginsList:
-		if app.DB == nil {
-			ui.PrintError("sqlite is disabled")
-			return 1
-		}
-
-		plugins, err := sqlite.ListPlugins(ctx, app.DB.SQL)
+	case cli.CommandPluginsList:
+		plugins, err := application.ListPlugins(ctx)
 		if err != nil {
 			ui.PrintError("%v", err)
 			return 1
@@ -98,21 +129,110 @@ func handlePluginsCommand(ctx context.Context, app *core.App, args []string) int
 		for _, p := range plugins {
 			names = append(names, p.Name)
 		}
+
 		ui.PrintNames("Stored Plugins", names)
 		return 0
 
+	case cli.CommandPluginsAdd:
+		pluginAddArgs := args[1:]
+		if len(pluginAddArgs) == 0 {
+			cli.PrintPluginsAddHelp()
+			return 0
+		}
+
+		installed, err := application.AddPlugin(ctx, pluginAddArgs[0], false)
+		if err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		ui.PrintNames("Installed Plugin", []string{installed.Name})
+		return 0
+
+	case cli.CommandPluginsInit:
+		pluginInitArgs := args[1:]
+		if len(pluginInitArgs) == 0 {
+			cli.PrintPluginsInitHelp()
+			return 0
+		}
+		if len(pluginInitArgs) > 1 {
+			cli.PrintPluginsInitHelp()
+			return 1
+		}
+
+		newPluginPath := pluginInitArgs[0]
+
+		if err := application.InitPlugin(newPluginPath); err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		ui.PrintMessage("Plugin scaffold created at %s", newPluginPath)
+		return 0
+
+	case cli.CommandPluginsRemove:
+		return runPluginsRemove(ctx, application, args[1:])
+
 	default:
-		core.PrintPluginsHelp()
+		cli.PrintPluginsHelp()
 		return 1
 	}
 }
 
-func runPlugin(ctx context.Context, app *core.App, command string, args []string) int {
-	code, err := app.ExecPlugin(ctx, command, args)
+func runPluginsRemove(ctx context.Context, application *app.App, args []string) int {
+	if len(args) == 0 {
+		cli.PrintPluginsRemoveHelp()
+		return 0
+	}
+	if len(args) > 1 {
+		cli.PrintPluginsRemoveHelp()
+		return 1
+	}
+
+	pluginID := args[0]
+	if err := application.RemovePlugin(ctx, pluginID); err != nil {
+		ui.PrintError("%v", err)
+		return 1
+	}
+
+	ui.PrintMessage("Plugin removed: %s", pluginID)
+	return 0
+}
+
+func runPlugin(ctx context.Context, application *app.App, args []string) int {
+	code, err := application.ExecPlugin(ctx, args)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return 1
 	}
 
 	return code
+}
+
+func handleDbCommand(ctx context.Context, version string, application *app.App, args []string) int {
+	if len(args) == 0 {
+		cli.PrintDBHelp(version)
+		return 0
+	}
+
+	if args[0] == cli.CommandHelp {
+	}
+
+	switch args[0] {
+	case cli.CommandHelp:
+		cli.PrintDBHelp(version)
+		return 0
+	case cli.CommandDBMigrate:
+		if err := application.DB.Migrate(ctx); err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		ui.PrintMessage("Database migrated!")
+	default:
+		cli.PrintDBHelp(version)
+		return 1
+	}
+
+	return 0
 }
