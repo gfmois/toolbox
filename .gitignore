@@ -3,3 +3,4 @@ dev-out
 dist
 bin
 -p
+.idea
