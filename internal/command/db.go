@@ -4,6 +4,7 @@ import (
 	"context"
 	"toolbox-cli/internal/app"
 	"toolbox-cli/internal/cli"
+	"toolbox-cli/internal/config"
 	"toolbox-cli/internal/ui"
 )
 
@@ -31,7 +32,13 @@ func runDB(ctx context.Context, version string, application *app.App, args []str
 		ui.PrintMessage("Database migrated!")
 		return 0
 	case cli.CommandDbREPL:
-		return 1
+		status, err := runSQLiteTerminal(ctx, application, config.DBPath())
+		if err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		return status
 	default:
 		cli.PrintDBHelp(version)
 		return 1
