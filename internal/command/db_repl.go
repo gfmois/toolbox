@@ -91,6 +91,15 @@ func handleDotCommand(ctx context.Context, app *app.App, cmd string) error {
 		if err := handleIndexesCommand(ctx, app, filter); err != nil {
 			return err
 		}
+
+	case ".count":
+		var tables []string
+		if len(parts) > 1 {
+			tables = append(tables, parts[1])
+		}
+		if err := handleCountCommand(ctx, app, tables); err != nil {
+			return err
+		}
 	default:
 		ui.PrintError("Command %s not supported", parts[0])
 	}
@@ -179,6 +188,39 @@ func handleIndexesCommand(ctx context.Context, app *app.App, filter string) erro
 			return fmt.Errorf("failed scanning index: %v", err)
 		}
 		ui.PrintMessage("	%s (in %s)", name, table)
+	}
+
+	return nil
+}
+
+func handleCountCommand(ctx context.Context, app *app.App, tables []string) error {
+	if len(tables) == 0 {
+		rows, _ := app.DB.SQL.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+		defer rows.Close()
+		for rows.Next() {
+			var t string
+			err := rows.Scan(&t)
+			if err != nil {
+				return fmt.Errorf("failed scanning table: %v", err)
+			}
+			tables = append(tables, t)
+		}
+	}
+
+	for _, table := range tables {
+		var count int
+		rows, err := app.DB.SQL.QueryContext(ctx, fmt.Sprintf("SELECT COUNT(*) FROM %s", table))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err := rows.Scan(&count); err != nil {
+				return fmt.Errorf("failed scanning table: %v", err)
+			}
+		}
+
+		ui.PrintMessage("	%-30s %d rows", table, count)
 	}
 
 	return nil
