@@ -28,10 +28,6 @@ func DBPath() string {
 }
 
 func Version() (string, error) {
-	if strings.TrimSpace(version) != "" && version != "dev" {
-		return strings.TrimSpace(version), nil
-	}
-
 	path, err := os.Getwd()
 	if err != nil {
 		return strings.TrimSpace(version), nil
