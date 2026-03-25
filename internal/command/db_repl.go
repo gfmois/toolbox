@@ -100,6 +100,14 @@ func handleDotCommand(ctx context.Context, app *app.App, cmd string) error {
 		if err := handleCountCommand(ctx, app, tables); err != nil {
 			return err
 		}
+	case ".dump":
+		tableToDump := ""
+		if len(parts) > 1 {
+			tableToDump = parts[1]
+		}
+		if err := dumpData(ctx, app, tableToDump); err != nil {
+			return err
+		}
 	default:
 		ui.PrintError("Command %s not supported", parts[0])
 	}
@@ -160,7 +168,8 @@ func handleSchemaCommand(ctx context.Context, app *app.App, filter string) error
 	if filter != "" {
 		query += fmt.Sprintf(" AND name = '%s'", filter)
 	}
-	query += " ORDER BY type, name"
+
+	query = fmt.Sprintf("%s ORDER BY type, name", query)
 	rows, _ := app.DB.SQL.QueryContext(ctx, query)
 	defer rows.Close()
 	for rows.Next() {
@@ -209,18 +218,69 @@ func handleCountCommand(ctx context.Context, app *app.App, tables []string) erro
 
 	for _, table := range tables {
 		var count int
-		rows, err := app.DB.SQL.QueryContext(ctx, fmt.Sprintf("SELECT COUNT(*) FROM %s", table))
+		query := fmt.Sprintf("SELECT COUNT(*) FROM \"%s\"", table)
+		rows, err := app.DB.SQL.QueryContext(ctx, query)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
 		for rows.Next() {
 			if err := rows.Scan(&count); err != nil {
 				return fmt.Errorf("failed scanning table: %v", err)
 			}
 		}
-
+		rows.Close()
 		ui.PrintMessage("	%-30s %d rows", table, count)
+	}
+
+	return nil
+}
+
+func dumpData(ctx context.Context, app *app.App, filterTable string) error {
+	var tables []string
+	if filterTable != "" {
+		tables = append(tables, filterTable)
+	} else {
+		rows, _ := app.DB.SQL.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+		defer rows.Close()
+		for rows.Next() {
+			var t string
+			err := rows.Scan(&t)
+			if err != nil {
+				return fmt.Errorf("failed scanning table: %v", err)
+			}
+			tables = append(tables, t)
+		}
+	}
+
+	for _, table := range tables {
+		query := fmt.Sprintf("SELECT * FROM \"%s\"", table)
+		rows, err := app.DB.SQL.QueryContext(ctx, query)
+		if err != nil {
+			return fmt.Errorf("failed dumping table: %v", err)
+		}
+
+		cols, _ := rows.Columns()
+		vals := make([]interface{}, len(cols))
+		ptrs := make([]interface{}, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		for rows.Next() {
+			err := rows.Scan(ptrs...)
+			if err != nil {
+				return fmt.Errorf("failed scanning table: %v", err)
+			}
+			strs := make([]string, len(cols))
+			for i, v := range vals {
+				if v == nil {
+					strs[i] = "NULL"
+				} else {
+					strs[i] = fmt.Sprintf("'%v'", v)
+				}
+			}
+			fmt.Printf("INSERT INTO \"%s\" VALUES (%s);\n", table, strings.Join(strs, ", "))
+		}
+		rows.Close()
 	}
 
 	return nil
