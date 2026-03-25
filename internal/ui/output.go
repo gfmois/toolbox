@@ -37,6 +37,17 @@ var (
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color("62")).
 			Padding(0, 1)
+	tableHeaderStyle = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("230")).
+				Background(lipgloss.Color("62"))
+	tableCellStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("252"))
+	tableAltCellStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("252")).
+				Background(lipgloss.Color("236"))
+	tableSeparatorStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("240"))
 )
 
 func PrintHelp(title string, usage string, items []HelpItem) {
@@ -175,6 +186,152 @@ func PrintNames(title string, names []string) {
 			return
 		}
 	}
+}
+
+func PrintTablePanel(title string, headers []string, rows [][]string, footer string) {
+	_, err := fmt.Fprintln(os.Stdout, renderTablePanel(title, headers, rows, footer))
+	if err != nil {
+		return
+	}
+}
+
+func renderTablePanel(title string, headers []string, rows [][]string, footer string) string {
+	var body strings.Builder
+
+	if title != "" {
+		body.WriteString(titleStyle.Render(title))
+		body.WriteString("\n")
+	}
+
+	if len(headers) > 0 {
+		body.WriteString(renderTable(headers, rows))
+		body.WriteString("\n")
+	}
+
+	if footer != "" {
+		if body.Len() > 0 {
+			body.WriteString("\n")
+		}
+		body.WriteString(mutedStyle.Render(footer))
+		body.WriteString("\n")
+	}
+
+	return panelStyle.Render(strings.TrimRight(body.String(), "\n"))
+}
+
+func renderTable(headers []string, rows [][]string) string {
+	normalizedRows := normalizeTableRows(headers, rows)
+	widths := columnWidths(headers, normalizedRows)
+
+	lines := make([]string, 0, len(normalizedRows)+1)
+	lines = append(lines, renderTableRow(headers, widths, tableHeaderStyle))
+	lines = append(lines, renderTableSeparator(widths))
+
+	for rowIndex, row := range normalizedRows {
+		style := tableCellStyle
+		if rowIndex%2 == 1 {
+			style = tableAltCellStyle
+		}
+		lines = append(lines, renderTableRow(row, widths, style))
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+func normalizeTableRows(headers []string, rows [][]string) [][]string {
+	normalizedRows := make([][]string, 0, len(rows))
+	for _, row := range rows {
+		normalized := make([]string, len(headers))
+		for i := range headers {
+			if i < len(row) {
+				normalized[i] = row[i]
+			}
+		}
+		normalizedRows = append(normalizedRows, normalized)
+	}
+
+	return normalizedRows
+}
+
+func columnWidths(headers []string, rows [][]string) []int {
+	widths := make([]int, len(headers))
+	for i, header := range headers {
+		widths[i] = visibleWidth(header)
+	}
+
+	for _, row := range rows {
+		for i := range headers {
+			if w := visibleWidth(row[i]); w > widths[i] {
+				widths[i] = w
+			}
+		}
+	}
+
+	return widths
+}
+
+func visibleWidth(value string) int {
+	lines := strings.Split(value, "\n")
+	maxWidth := 0
+	for _, line := range lines {
+		if w := lipgloss.Width(line); w > maxWidth {
+			maxWidth = w
+		}
+	}
+
+	return maxWidth
+}
+
+func renderTableRow(cells []string, widths []int, style lipgloss.Style) string {
+	cellLines := make([][]string, len(widths))
+	rowHeight := 1
+	for i := range widths {
+		value := ""
+		if i < len(cells) {
+			value = cells[i]
+		}
+		cellLines[i] = strings.Split(value, "\n")
+		if len(cellLines[i]) > rowHeight {
+			rowHeight = len(cellLines[i])
+		}
+	}
+
+	lines := make([]string, 0, rowHeight)
+	for lineIndex := 0; lineIndex < rowHeight; lineIndex++ {
+		parts := make([]string, 0, len(widths))
+		for colIndex, width := range widths {
+			value := ""
+			if lineIndex < len(cellLines[colIndex]) {
+				value = cellLines[colIndex][lineIndex]
+			}
+			parts = append(parts, renderTableCell(value, width, style))
+		}
+		lines = append(lines, strings.Join(parts, tableSeparatorStyle.Render(" | ")))
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+func renderTableCell(value string, width int, style lipgloss.Style) string {
+	return style.Render(" " + padRight(value, width) + " ")
+}
+
+func renderTableSeparator(widths []int) string {
+	parts := make([]string, 0, len(widths))
+	for _, width := range widths {
+		parts = append(parts, strings.Repeat("-", width+2))
+	}
+
+	return tableSeparatorStyle.Render(strings.Join(parts, "-+-"))
+}
+
+func padRight(value string, width int) string {
+	padding := width - lipgloss.Width(value)
+	if padding <= 0 {
+		return value
+	}
+
+	return value + strings.Repeat(" ", padding)
 }
 
 func PrintWarning(format string, args ...any) {
