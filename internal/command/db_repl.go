@@ -56,7 +56,9 @@ func runSQLiteTerminal(ctx context.Context, app *app.App, dbPath string) (int, e
 		multiline.Reset()
 		rl.SetPrompt("sqlite> ")
 
-		ui.PrintMessage("%s", strings.TrimSpace(query))
+		if err := executeQuery(ctx, app, query); err != nil {
+			return 1, fmt.Errorf("failed to execute query: %v", err)
+		}
 	}
 
 	return 0, nil
@@ -177,7 +179,7 @@ func handleSchemaCommand(ctx context.Context, app *app.App, filter string) error
 		if err := rows.Scan(&s); err != nil {
 			return fmt.Errorf("failed scanning table: %v", err)
 		}
-		ui.PrintMessage(strings.TrimSpace(s) + ";")
+		ui.PrintMessage("%s", strings.TrimSpace(s)+";")
 	}
 
 	return nil
@@ -283,5 +285,61 @@ func dumpData(ctx context.Context, app *app.App, filterTable string) error {
 		rows.Close()
 	}
 
+	return nil
+}
+
+func executeQuery(ctx context.Context, app *app.App, query string) error {
+	upper := strings.ToUpper(strings.TrimSpace(query))
+	if strings.HasPrefix(upper, "INSERT") ||
+		strings.HasPrefix(upper, "UPDATE") ||
+		strings.HasPrefix(upper, "DELETE") ||
+		strings.HasPrefix(upper, "CREATE") ||
+		strings.HasPrefix(upper, "DROP") ||
+		strings.HasPrefix(upper, "ALTER") {
+		result, err := app.DB.SQL.ExecContext(ctx, query)
+		if err != nil {
+			return fmt.Errorf("failed executing query: %v", err)
+		}
+		affected, _ := result.RowsAffected()
+		ui.PrintMessage("OK (%d affected rows)", affected)
+		return nil
+	}
+
+	rows, err := app.DB.SQL.QueryContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("failed executing query: %v", err)
+	}
+	defer rows.Close()
+	cols, _ := rows.Columns()
+
+	count := 0
+	vals := make([]interface{}, len(cols))
+	ptrs := make([]interface{}, len(cols))
+	data := make([][]string, 0)
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+
+	for rows.Next() {
+		if err := rows.Scan(ptrs...); err != nil {
+			return fmt.Errorf("failed scanning row: %v", err)
+		}
+		strs := make([]string, len(cols))
+		for i, v := range vals {
+			if v == nil {
+				strs[i] = "NULL"
+			} else {
+				strs[i] = fmt.Sprintf("%v", v)
+			}
+		}
+		data = append(data, strs)
+		count++
+	}
+
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed iterating rows: %v", err)
+	}
+
+	ui.PrintTablePanel("Query Result", cols, data, fmt.Sprintf("%d row(s)", count))
 	return nil
 }
