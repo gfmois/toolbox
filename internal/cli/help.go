@@ -53,9 +53,7 @@ func PrintPluginsAddHelp() {
 }
 
 func PrintPluginsInitHelp() {
-	ui.PrintHelp("Plugins Init", "toolbox plugin init <target-dir>", []ui.HelpItem{
-		{Name: "<target-dir>", Description: "path where the plugin scaffold will be created"},
-	})
+	ui.PrintHelp("Plugins Init", "toolbox plugin init <target-dir>", []ui.HelpItem{})
 }
 
 func PrintPluginsRemoveHelp() {
