@@ -40,15 +40,15 @@ func PrintPluginsHelp() {
 		{Name: CommandHelp, Description: "print this help message"},
 		{Name: CommandPluginsDiscover, Description: "scan the filesystem for plugins"},
 		{Name: CommandPluginsList, Description: "print discovered plugins from sqlite"},
-		{Name: CommandPluginsAdd, Description: "install a plugin from a local directory"},
+		{Name: CommandPluginsAdd, Description: "install a plugin from a directory, zip, or tar.gz archive"},
 		{Name: CommandPluginsInit, Description: "create a new plugin scaffold"},
 		{Name: CommandPluginsRemove, Description: "remove an installed plugin by id"},
 	})
 }
 
 func PrintPluginsAddHelp() {
-	ui.PrintHelp("Plugins Add", "toolbox plugin add <source-dir>", []ui.HelpItem{
-		{Name: "<source-dir>", Description: "path to a local plugin directory containing manifest.json"},
+	ui.PrintHelp("Plugins Add", "toolbox plugin add <source>", []ui.HelpItem{
+		{Name: "<source>", Description: "path to a plugin directory or a .zip/.tar.gz archive containing manifest.json"},
 	})
 }
 
