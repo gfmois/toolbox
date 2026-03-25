@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 	"toolbox-cli/internal/app"
 	"toolbox-cli/internal/cli"
 	"toolbox-cli/internal/ui"
@@ -28,7 +29,7 @@ func runPlugins(ctx context.Context, application *app.App, args []string) int {
 
 		names := make([]string, 0, len(plugins))
 		for _, p := range plugins {
-			names = append(names, p.Name)
+			names = append(names, fmt.Sprintf("%s (%s - v%s)", p.Name, p.ID, *p.Version))
 		}
 
 		ui.PrintNames("Stored Plugins", names)

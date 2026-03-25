@@ -5,27 +5,25 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"toolbox-cli/internal/config"
 	"toolbox-cli/internal/plugin"
 	"toolbox-cli/internal/storage/sqlite"
 )
 
 func (a *App) AddPlugin(ctx context.Context, sourceDir string, force bool) (plugin.Plugin, error) {
-	info, err := os.Stat(sourceDir)
+	pluginDir, cleanup, err := resolvePluginInstallSource(sourceDir)
 	if err != nil {
-		return plugin.Plugin{}, fmt.Errorf("stat source plugin dir: %w", err)
+		return plugin.Plugin{}, err
 	}
+	defer cleanup()
 
-	if !info.IsDir() {
-		return plugin.Plugin{}, fmt.Errorf("source path is not a directory: %s", sourceDir)
-	}
-
-	manifest, err := plugin.LoadManifest(sourceDir)
+	manifest, err := plugin.LoadManifest(pluginDir)
 	if err != nil {
 		return plugin.Plugin{}, err
 	}
 
-	if err := plugin.ValidateManifest(sourceDir, manifest); err != nil {
+	if err := plugin.ValidateManifest(pluginDir, manifest); err != nil {
 		return plugin.Plugin{}, err
 	}
 
@@ -34,7 +32,7 @@ func (a *App) AddPlugin(ctx context.Context, sourceDir string, force bool) (plug
 		return plugin.Plugin{}, fmt.Errorf("create plugins root dir: %w", err)
 	}
 
-	cleanSource := filepath.Clean(sourceDir)
+	cleanSource := filepath.Clean(pluginDir)
 	cleanDest := filepath.Clean(destDir)
 
 	if cleanSource == cleanDest {
@@ -52,7 +50,7 @@ func (a *App) AddPlugin(ctx context.Context, sourceDir string, force bool) (plug
 		return plugin.Plugin{}, fmt.Errorf("stat destination dir: %w", err)
 	}
 
-	if err := plugin.CopyDir(sourceDir, destDir); err != nil {
+	if err := plugin.CopyDir(pluginDir, destDir); err != nil {
 		return plugin.Plugin{}, fmt.Errorf("copy plugin files: %w", err)
 	}
 
@@ -73,4 +71,49 @@ func (a *App) AddPlugin(ctx context.Context, sourceDir string, force bool) (plug
 	}
 
 	return p, nil
+}
+
+func resolvePluginInstallSource(sourcePath string) (string, func(), error) {
+	info, err := os.Stat(sourcePath)
+	if err == nil {
+		if info.IsDir() {
+			return sourcePath, func() {}, nil
+		}
+
+		return resolvePluginArchive(sourcePath)
+	}
+	if !os.IsNotExist(err) {
+		return "", func() {}, fmt.Errorf("stat source plugin path: %w", err)
+	}
+
+	return "", func() {}, fmt.Errorf("stat source plugin path: %w", err)
+}
+
+func resolvePluginArchive(sourcePath string) (string, func(), error) {
+	lower := strings.ToLower(sourcePath)
+	if !strings.HasSuffix(lower, ".zip") && !strings.HasSuffix(lower, ".tar.gz") && !strings.HasSuffix(lower, ".tgz") {
+		return "", func() {}, fmt.Errorf("unsupported plugin source: %s", sourcePath)
+	}
+
+	tmpDir, err := os.MkdirTemp("", "toolbox-plugin-*")
+	if err != nil {
+		return "", func() {}, fmt.Errorf("create temp plugin dir: %w", err)
+	}
+
+	cleanup := func() {
+		_ = os.RemoveAll(tmpDir)
+	}
+
+	if err := plugin.ExtractArchive(sourcePath, tmpDir); err != nil {
+		cleanup()
+		return "", func() {}, fmt.Errorf("extract plugin archive: %w", err)
+	}
+
+	pluginDir, err := plugin.ResolvePluginDir(tmpDir)
+	if err != nil {
+		cleanup()
+		return "", func() {}, err
+	}
+
+	return pluginDir, cleanup, nil
 }
