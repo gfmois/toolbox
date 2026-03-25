@@ -12,4 +12,5 @@ const (
 	CommandPluginsRemove   = "remove"
 
 	CommandDBMigrate = "migrate"
+	CommandDbREPL    = "repl"
 )

@@ -33,6 +33,10 @@ var (
 	errorStyle = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(lipgloss.Color("196"))
+	panelStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color("62")).
+			Padding(0, 1)
 )
 
 func PrintHelp(title string, usage string, items []HelpItem) {
@@ -65,6 +69,93 @@ func PrintHelp(title string, usage string, items []HelpItem) {
 	b.WriteString("\n")
 
 	_, err := fmt.Fprint(os.Stdout, b.String())
+	if err != nil {
+		return
+	}
+}
+
+func PrintCommandReference(title string, subtitle string, items []HelpItem, notes []string) {
+	var body strings.Builder
+
+	if title != "" {
+		body.WriteString(titleStyle.Render(title))
+		body.WriteString("\n")
+	}
+
+	if subtitle != "" {
+		body.WriteString(mutedStyle.Render(subtitle))
+		body.WriteString("\n")
+	}
+
+	if len(items) > 0 {
+		if body.Len() > 0 {
+			body.WriteString("\n")
+		}
+
+		body.WriteString(labelStyle.Render("Commands"))
+		body.WriteString("\n")
+
+		nameWidth := 0
+		for _, item := range items {
+			if len(item.Name) > nameWidth {
+				nameWidth = len(item.Name)
+			}
+		}
+
+		for _, item := range items {
+			body.WriteString("  ")
+			body.WriteString(labelStyle.Width(nameWidth).Render(item.Name))
+			if item.Description != "" {
+				body.WriteString("  ")
+				body.WriteString(itemStyle.Render(item.Description))
+			}
+			body.WriteString("\n")
+		}
+	}
+
+	if len(notes) > 0 {
+		if body.Len() > 0 {
+			body.WriteString("\n")
+		}
+
+		body.WriteString(labelStyle.Render("Notes"))
+		body.WriteString("\n")
+		for _, note := range notes {
+			body.WriteString("  ")
+			body.WriteString(mutedStyle.Render("- " + note))
+			body.WriteString("\n")
+		}
+	}
+
+	_, err := fmt.Fprintln(os.Stdout, panelStyle.Render(strings.TrimRight(body.String(), "\n")))
+	if err != nil {
+		return
+	}
+}
+
+func PrintListPanel(title string, items []string, footer string) {
+	var body strings.Builder
+
+	if title != "" {
+		body.WriteString(titleStyle.Render(title))
+		body.WriteString("\n")
+	}
+
+	for _, item := range items {
+		body.WriteString("  ")
+		body.WriteString(itemStyle.Render("• " + item))
+		body.WriteString("\n")
+	}
+
+	if footer != "" {
+		if body.Len() > 0 {
+			body.WriteString("\n")
+		}
+		body.WriteString(mutedStyle.Render(footer))
+		body.WriteString("\n")
+	}
+
+	_, err := fmt.Fprintln(os.Stdout, panelStyle.Render(strings.TrimRight(body.String(), "\n")))
 	if err != nil {
 		return
 	}

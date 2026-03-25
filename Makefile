@@ -6,7 +6,7 @@ GO := go
 GOHOSTOS := $(shell $(GO) env GOHOSTOS)
 VERSION := $(strip $(file < VERSION))
 TAG := v$(VERSION)
-LDFLAGS := -s -w
+LDFLAGS := -s -w -X toolbox-cli/internal/config.version=$(VERSION)
 
 ifeq ($(GOHOSTOS),windows)
 SHELL := powershell.exe
