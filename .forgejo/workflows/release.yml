@@ -54,13 +54,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          MODULE_PATH="$(go list -m -f '{{.Path}}')"
+          LDFLAGS="-s -w -X ${MODULE_PATH}/internal/config.version=${VERSION}"
+
+          echo "Using MODULE_PATH=${MODULE_PATH}"
+          echo "Using LDFLAGS=${LDFLAGS}"
+
           mkdir -p dist
 
-          GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_linux_amd64" "${MAIN_PKG}"
-          GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_linux_arm64" "${MAIN_PKG}"
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_windows_amd64.exe" "${MAIN_PKG}"
-          GOOS=darwin  GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_darwin_amd64" "${MAIN_PKG}"
-          GOOS=darwin  GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "dist/${APP_NAME}_darwin_arm64" "${MAIN_PKG}"
+          GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags "${LDFLAGS}" -o "dist/${APP_NAME}_linux_amd64" "${MAIN_PKG}"
+          GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags "${LDFLAGS}" -o "dist/${APP_NAME}_linux_arm64" "${MAIN_PKG}"
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "${LDFLAGS}" -o "dist/${APP_NAME}_windows_amd64.exe" "${MAIN_PKG}"
+          GOOS=darwin  GOARCH=amd64 go build -trimpath -ldflags "${LDFLAGS}" -o "dist/${APP_NAME}_darwin_amd64" "${MAIN_PKG}"
+          GOOS=darwin  GOARCH=arm64 go build -trimpath -ldflags "${LDFLAGS}" -o "dist/${APP_NAME}_darwin_arm64" "${MAIN_PKG}"
 
       - name: Install archive tools
         shell: bash
@@ -73,15 +79,43 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd dist
+          ROOT_DIR="$(pwd)"
+          PACKAGE_DIR="${ROOT_DIR}/package"
 
-          tar -czf "${APP_NAME}_${TAG}_linux_amd64.tar.gz"   "${APP_NAME}_linux_amd64"
-          tar -czf "${APP_NAME}_${TAG}_linux_arm64.tar.gz"   "${APP_NAME}_linux_arm64"
-          tar -czf "${APP_NAME}_${TAG}_darwin_amd64.tar.gz"  "${APP_NAME}_darwin_amd64"
-          tar -czf "${APP_NAME}_${TAG}_darwin_arm64.tar.gz"  "${APP_NAME}_darwin_arm64"
-          zip -q "${APP_NAME}_${TAG}_windows_amd64.zip"      "${APP_NAME}_windows_amd64.exe"
+          rm -rf "${PACKAGE_DIR}"
+          mkdir -p "${PACKAGE_DIR}"
 
-          sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          package_binary() {
+            local goos="$1"
+            local goarch="$2"
+            local ext="$3"
+            local src_file="dist/${APP_NAME}_${goos}_${goarch}${ext}"
+            local archive_base="${APP_NAME}_${TAG}_${goos}_${goarch}"
+            local stage_dir="${PACKAGE_DIR}/${archive_base}"
+
+            mkdir -p "${stage_dir}/bin"
+            cp "${src_file}" "${stage_dir}/bin/${APP_NAME}${ext}"
+
+            if [ "${goos}" = "windows" ]; then
+              (
+                cd "${stage_dir}"
+                zip -qr "${ROOT_DIR}/dist/${archive_base}.zip" "bin"
+              )
+            else
+              tar -czf "dist/${archive_base}.tar.gz" -C "${stage_dir}" "bin"
+            fi
+          }
+
+          package_binary linux amd64 ""
+          package_binary linux arm64 ""
+          package_binary darwin amd64 ""
+          package_binary darwin arm64 ""
+          package_binary windows amd64 ".exe"
+
+          (
+            cd dist
+            sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          )
 
       - name: Create release
         id: create_release
