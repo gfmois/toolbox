@@ -2,7 +2,9 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"toolbox-cli/internal/app"
 	"toolbox-cli/internal/cli"
 	"toolbox-cli/internal/ui"
@@ -70,6 +72,20 @@ func runPluginsAdd(ctx context.Context, application *app.App, args []string) int
 
 	installed, err := application.AddPlugin(ctx, args[0], false)
 	if err != nil {
+		if errors.Is(err, app.ErrPluginAlreadyInstalled) {
+			// Plugin already installed — ask whether to delete the provided source to remove garbage.
+			if ui.Confirm(fmt.Sprintf("Plugin is already installed. Delete source %s to remove it?", args[0])) {
+				if removeErr := os.RemoveAll(args[0]); removeErr != nil {
+					ui.PrintError("failed to delete source %s: %v", args[0], removeErr)
+					return 1
+				}
+				ui.PrintMessage("Deleted source: %s", args[0])
+				return 0
+			}
+			ui.PrintMessage("Source not deleted")
+			return 1
+		}
+
 		ui.PrintError("%v", err)
 		return 1
 	}
