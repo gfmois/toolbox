@@ -368,6 +368,24 @@ func Confirm(prompt string) bool {
 	return s == "y" || s == "yes"
 }
 
+func Prompt(field string, defaultValue string) string {
+	if defaultValue != "" {
+		fmt.Fprintf(os.Stdout, "toolbox> %s [%s]: ", field, defaultValue)
+	} else {
+		fmt.Fprintf(os.Stdout, "toolbox> %s: ", field)
+	}
+	reader := bufio.NewReader(os.Stdin)
+	input, err := reader.ReadString('\n')
+	if err != nil {
+		return defaultValue
+	}
+	s := strings.TrimSpace(input)
+	if s == "" {
+		return defaultValue
+	}
+	return s
+}
+
 func renderProgressLine(name string, current, total int64, width int, elapsed time.Duration, finished bool) string {
 	var b strings.Builder
 	b.WriteString(name)
