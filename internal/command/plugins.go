@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"toolbox-cli/internal/app"
 	"toolbox-cli/internal/cli"
+	"toolbox-cli/internal/plugin"
 	"toolbox-cli/internal/ui"
 )
 
@@ -73,16 +76,126 @@ func runPluginsAdd(ctx context.Context, application *app.App, args []string) int
 		return 0
 	}
 
-	installed, err := application.AddPlugin(ctx, args[0], false)
+	source := args[0]
+	if strings.HasPrefix(source, "http://") || strings.HasPrefix(source, "https://") {
+		// Support archive URLs (.zip, .tar.gz, .tgz)
+		lower := strings.ToLower(source)
+		if !(strings.HasSuffix(lower, ".zip") || strings.HasSuffix(lower, ".tar.gz") || strings.HasSuffix(lower, ".tgz")) {
+			ui.PrintError("unsupported plugin URL: must point to a .zip or .tar.gz/.tgz archive")
+			return 1
+		}
+
+		// download archive
+		tmpFile, err := os.CreateTemp("", "toolbox-plugin-*")
+		if err != nil {
+			ui.PrintError("failed to create temp file: %v", err)
+			return 1
+		}
+		defer func() { _ = os.Remove(tmpFile.Name()) }()
+
+		resp, err := http.Get(source)
+		if err != nil {
+			ui.PrintError("failed to fetch plugin URL: %v", err)
+			return 1
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != 200 {
+			ui.PrintError("failed to fetch plugin URL: HTTP %d", resp.StatusCode)
+			return 1
+		}
+
+		if _, err := io.Copy(tmpFile, resp.Body); err != nil {
+			ui.PrintError("failed to save plugin archive: %v", err)
+			return 1
+		}
+		if err := tmpFile.Close(); err != nil {
+			ui.PrintError("failed to close temp file: %v", err)
+			return 1
+		}
+
+		// extract
+		tmpDir, err := os.MkdirTemp("", "toolbox-plugin-*")
+		if err != nil {
+			ui.PrintError("failed to create temp dir: %v", err)
+			return 1
+		}
+		defer func() { _ = os.RemoveAll(tmpDir) }()
+
+		if err := plugin.ExtractArchive(tmpFile.Name(), tmpDir); err != nil {
+			ui.PrintError("failed to extract plugin archive: %v", err)
+			return 1
+		}
+
+		pluginDir, err := plugin.ResolvePluginDir(tmpDir)
+		if err != nil {
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		manifest, err := plugin.LoadManifest(pluginDir)
+		if err != nil {
+			ui.PrintError("failed to load manifest: %v", err)
+			return 1
+		}
+
+		if err := plugin.ValidateManifest(pluginDir, manifest); err != nil {
+			ui.PrintError("invalid manifest: %v", err)
+			return 1
+		}
+
+		// show manifest info
+		rows := [][]string{
+			{"id", manifest.ID},
+			{"name", manifest.Name},
+			{"version", manifest.Version},
+			{"namespace", manifest.Namespace},
+			{"description", manifest.Description},
+			{"author", manifest.Author},
+			{"license", manifest.License},
+			{"runtime.type", manifest.Runtime.Type},
+		}
+		if manifest.Runtime.Type == "executable" {
+			rows = append(rows, []string{"runtime.entrypoint", manifest.Runtime.Entrypoint})
+		} else if manifest.Runtime.Type == "command" {
+			rows = append(rows, []string{"runtime.command", manifest.Runtime.Command})
+			if len(manifest.Runtime.Args) > 0 {
+				rows = append(rows, []string{"runtime.args", strings.Join(manifest.Runtime.Args, " ")})
+			}
+		}
+
+		ui.PrintTablePanel("Plugin Manifest", []string{"Field", "Value"}, rows, "")
+
+		if !ui.Confirm("Install plugin?") {
+			ui.PrintMessage("Aborted")
+			return 1
+		}
+
+		// proceed to install from extracted directory
+		installed, err := application.AddPlugin(ctx, pluginDir, false)
+		if err != nil {
+			if errors.Is(err, app.ErrPluginAlreadyInstalled) {
+				ui.PrintError("%v", err)
+				return 1
+			}
+			ui.PrintError("%v", err)
+			return 1
+		}
+
+		ui.PrintNames("Installed Plugin", []string{installed.Name})
+		return 0
+	}
+
+	// non-URL path - existing behavior
+	installed, err := application.AddPlugin(ctx, source, false)
 	if err != nil {
 		if errors.Is(err, app.ErrPluginAlreadyInstalled) {
 			// Plugin already installed — ask whether to delete the provided source to remove garbage.
-			if ui.Confirm(fmt.Sprintf("Plugin is already installed. Delete source %s to remove it?", args[0])) {
-				if removeErr := os.RemoveAll(args[0]); removeErr != nil {
-					ui.PrintError("failed to delete source %s: %v", args[0], removeErr)
+			if ui.Confirm(fmt.Sprintf("Plugin is already installed. Delete source %s to remove it?", source)) {
+				if removeErr := os.RemoveAll(source); removeErr != nil {
+					ui.PrintError("failed to delete source %s: %v", source, removeErr)
 					return 1
 				}
-				ui.PrintMessage("Deleted source: %s", args[0])
+				ui.PrintMessage("Deleted source: %s", source)
 				return 0
 			}
 			ui.PrintMessage("Source not deleted")
