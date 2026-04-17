@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 	"toolbox-cli/internal/plugin"
 	"toolbox-cli/internal/storage/sqlite"
 )
+
+var ErrPluginAlreadyInstalled = errors.New("plugin already installed")
 
 func (a *App) AddPlugin(ctx context.Context, sourceDir string, force bool) (plugin.Plugin, error) {
 	pluginDir, cleanup, err := resolvePluginInstallSource(sourceDir)
@@ -41,7 +44,7 @@ func (a *App) AddPlugin(ctx context.Context, sourceDir string, force bool) (plug
 
 	if _, err := os.Stat(destDir); err == nil {
 		if !force {
-			return plugin.Plugin{}, fmt.Errorf("plugin %q is already installed at %s", manifest.ID, destDir)
+			return plugin.Plugin{}, fmt.Errorf("%w: plugin %q is already installed at %s", ErrPluginAlreadyInstalled, manifest.ID, destDir)
 		}
 		if err := os.RemoveAll(destDir); err != nil {
 			return plugin.Plugin{}, fmt.Errorf("remove existing plugin dir: %w", err)

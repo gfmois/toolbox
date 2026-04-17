@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -353,4 +355,70 @@ func PrintMessage(format string, args ...any) {
 	if err != nil {
 		return
 	}
+}
+
+func Confirm(prompt string) bool {
+	fmt.Fprintf(os.Stdout, "%s [y/N]: ", prompt)
+	reader := bufio.NewReader(os.Stdin)
+	input, err := reader.ReadString('\n')
+	if err != nil {
+		return false
+	}
+	s := strings.TrimSpace(strings.ToLower(input))
+	return s == "y" || s == "yes"
+}
+
+func Prompt(field string, defaultValue string) string {
+	if defaultValue != "" {
+		fmt.Fprintf(os.Stdout, "toolbox> %s [%s]: ", field, defaultValue)
+	} else {
+		fmt.Fprintf(os.Stdout, "toolbox> %s: ", field)
+	}
+	reader := bufio.NewReader(os.Stdin)
+	input, err := reader.ReadString('\n')
+	if err != nil {
+		return defaultValue
+	}
+	s := strings.TrimSpace(input)
+	if s == "" {
+		return defaultValue
+	}
+	return s
+}
+
+func renderProgressLine(name string, current, total int64, width int, elapsed time.Duration, finished bool) string {
+	var b strings.Builder
+	b.WriteString(name)
+	b.WriteString(" ")
+
+	if total > 0 {
+		perc := int(float64(current) / float64(total) * 100)
+		b.WriteString(fmt.Sprintf("%d%% ", perc))
+		b.WriteString(fmt.Sprintf("%d B/%d B", current, total))
+	} else {
+		b.WriteString("--% ")
+		b.WriteString(formatBytes(current))
+	}
+
+	if finished {
+		b.WriteString(fmt.Sprintf(" done in %ds", int(elapsed.Seconds())))
+	}
+
+	return b.String()
+}
+
+func formatBytes(b int64) string {
+	const (
+		KB = 1024
+		MB = 1024 * KB
+		GB = 1024 * MB
+	)
+	if b < KB {
+		return fmt.Sprintf("%d B", b)
+	} else if b < MB {
+		return fmt.Sprintf("%.1f KiB", float64(b)/KB)
+	} else if b < GB {
+		return fmt.Sprintf("%.1f MiB", float64(b)/MB)
+	}
+	return fmt.Sprintf("%.1f GiB", float64(b)/GB)
 }
