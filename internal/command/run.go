@@ -27,6 +27,17 @@ func Run(args []string) int {
 	application := app.NewApp(db)
 	pluginsInstalled, err := listInstalledPlugins(ctx, application)
 
+	if len(args) > 0 {
+		switch args[0] {
+		case "--version":
+			ui.PrintMessage("%s", version)
+			return 0
+		case "--help":
+			cli.PrintHelp(version, pluginsInstalled)
+			return 0
+		}
+	}
+
 	if len(args) == 0 {
 		if err != nil {
 			ui.PrintError("%v", err)
