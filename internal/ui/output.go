@@ -52,6 +52,36 @@ var (
 				Foreground(lipgloss.Color("240"))
 )
 
+// Verbosity controls which messages are printed.
+type Verbosity int
+
+const (
+	VerbosityQuiet Verbosity = -1
+	VerbosityNormal Verbosity = 0
+	VerbosityVerbose Verbosity = 1
+)
+
+var verbosity = VerbosityNormal
+
+func SetVerbosity(v Verbosity) {
+	verbosity = v
+}
+
+func IsQuiet() bool {
+	return verbosity == VerbosityQuiet
+}
+
+func IsVerbose() bool {
+	return verbosity == VerbosityVerbose
+}
+
+func PrintDebug(format string, args ...any) {
+	if !IsVerbose() {
+		return
+	}
+	_, _ = fmt.Fprintf(os.Stdout, format+"\n", args...)
+}
+
 func PrintHelp(title string, usage string, items []HelpItem) {
 	var b strings.Builder
 
@@ -147,6 +177,10 @@ func PrintCommandReference(title string, subtitle string, items []HelpItem, note
 }
 
 func PrintListPanel(title string, items []string, footer string) {
+	if IsQuiet() {
+		return
+	}
+
 	var body strings.Builder
 
 	if title != "" {
@@ -175,6 +209,10 @@ func PrintListPanel(title string, items []string, footer string) {
 }
 
 func PrintNames(title string, names []string) {
+	if IsQuiet() {
+		return
+	}
+
 	if title != "" {
 		_, err := fmt.Fprintln(os.Stdout, titleStyle.Render(title))
 		if err != nil {
@@ -191,6 +229,10 @@ func PrintNames(title string, names []string) {
 }
 
 func PrintTablePanel(title string, headers []string, rows [][]string, footer string) {
+	if IsQuiet() {
+		return
+	}
+
 	_, err := fmt.Fprintln(os.Stdout, renderTablePanel(title, headers, rows, footer))
 	if err != nil {
 		return
@@ -351,6 +393,10 @@ func PrintError(format string, args ...any) {
 }
 
 func PrintMessage(format string, args ...any) {
+	if IsQuiet() {
+		return
+	}
+
 	_, err := fmt.Fprintln(os.Stdout, mutedStyle.Render(fmt.Sprintf(format, args...)))
 	if err != nil {
 		return

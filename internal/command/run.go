@@ -26,6 +26,10 @@ func Run(args []string) int {
 
 	application := app.NewApp(db)
 	pluginsInstalled, err := listInstalledPlugins(ctx, application)
+	
+	// parse and apply verbosity flags (--quiet, --verbose)
+	args, v := parseVerbosityFlags(args)
+	ui.SetVerbosity(v)
 
 	if len(args) > 0 {
 		switch args[0] {
@@ -58,6 +62,24 @@ func Run(args []string) int {
 	default:
 		return runPluginExec(ctx, application, args)
 	}
+}
+
+// parseVerbosityFlags removes global verbosity flags from the args slice
+// and returns the remaining args and the selected verbosity level.
+func parseVerbosityFlags(args []string) ([]string, ui.Verbosity) {
+	v := ui.VerbosityNormal
+	remaining := make([]string, 0, len(args))
+	for _, a := range args {
+		switch a {
+		case "--quiet":
+			v = ui.VerbosityQuiet
+		case "--verbose":
+			v = ui.VerbosityVerbose
+		default:
+			remaining = append(remaining, a)
+		}
+	}
+	return remaining, v
 }
 
 func listInstalledPlugins(ctx context.Context, application *app.App) ([]plugin.Plugin, error) {

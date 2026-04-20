@@ -68,6 +68,22 @@ Manage the database:
 toolbox db help
 ```
 
+## Global Flags
+
+Toolbox supports two global verbosity flags that can be placed anywhere in the command line. These flags affect command output for all commands except `--help` and `--version` which are always respected.
+
+- `--quiet`: suppresses normal informational output (errors and warnings are still shown).
+- `--verbose`: enables additional debug output for internal operations (printed via `PrintDebug`).
+
+Examples:
+
+```bash
+toolbox --version
+toolbox --verbose plugin list
+toolbox --quiet plugin list
+```
+
+
 ## Plugins
 
 ### Plugin Lifecycle
