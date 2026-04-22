@@ -1,151 +1,162 @@
 # Toolbox
 
-Toolbox is an extensible Go CLI for running local plugins and storing plugin metadata in SQLite.
+Toolbox is an extensible Go CLI for installing and running local plugins.  
+It combines:
 
-The binary exposes two main areas:
+- **plugin management** (`toolbox plugin ...`)
+- **SQLite tooling** for metadata inspection (`toolbox db ...`)
 
-- plugin management
-- SQLite database utilities
+Installed plugins can be executed as native `toolbox` commands.
 
-Installed plugins can also be executed directly as top-level `toolbox` commands.
+## What you get
 
-## Features
-
-- simple CLI with local plugin support
-- plugin installation from a directory, `.zip`, `.tar.gz`, or `.tgz`
-- filesystem-based plugin discovery
-- SQLite-backed plugin metadata
-- built-in SQLite REPL for quick inspection
-- namespace support for grouping plugins
-- basic scaffolding for new plugins
+- Plugin install from:
+  - local folder
+  - local archive (`.zip`, `.tar.gz`, `.tgz`)
+  - remote archive URL (`http(s)://...zip|tar.gz|tgz`)
+- Filesystem-based plugin discovery and execution
+- SQLite-backed plugin metadata storage
+- Built-in SQLite REPL with dot commands (`.tables`, `.schema`, `.dump`, ...)
+- Namespaced plugin commands (for grouped command trees)
+- Interactive plugin scaffold command (`toolbox plugin init`)
 
 ## Requirements
 
-- Go 1.25 or newer
-- `make` if you want to use the provided `Makefile` targets
+- Go **1.25+**
+- `make` (optional, but recommended for common tasks)
 
-## Build
+---
+
+## Quick start
+
+Build and run:
 
 ```bash
 make build
+./bin/toolbox help
 ```
 
-The binary is created at:
+Without building:
 
-```text
-bin/toolbox
+```bash
+go run ./cmd/toolbox help
 ```
 
-On Windows:
+On Windows, the binary path is:
 
 ```text
 bin/toolbox.exe
 ```
 
-You can also run it without building:
-
-```bash
-go run ./cmd/toolbox
-```
-
-## Main Commands
-
-Show help:
+## Command quick reference
 
 ```bash
 toolbox help
-```
-
-Manage plugins:
-
-```bash
 toolbox plugin help
-```
-
-Manage the database:
-
-```bash
 toolbox db help
+toolbox --version
 ```
 
-## Global Flags
+### Global flags
 
-Toolbox supports two global verbosity flags that can be placed anywhere in the command line. These flags affect command output for all commands except `--help` and `--version` which are always respected.
+Global flags can be placed anywhere in the command line:
 
-- `--quiet`: suppresses normal informational output (errors and warnings are still shown).
-- `--verbose`: enables additional debug output for internal operations (printed via `PrintDebug`).
+- `--quiet` suppresses normal informational output
+- `--verbose` enables debug output
 
 Examples:
 
 ```bash
+toolbox --verbose plugin discover
+toolbox plugin list --quiet
 toolbox --version
-toolbox --verbose plugin list
-toolbox --quiet plugin list
 ```
 
+---
 
-## Plugins
+## Plugin workflow
 
-### Plugin Lifecycle
-
-Create a new plugin scaffold:
+### 1. Scaffold a plugin
 
 ```bash
 toolbox plugin init ./my-plugin
 ```
 
-Install a plugin from a local directory:
+`plugin init` is interactive and asks for:
+
+- namespace (default: `dev`)
+- id
+- name
+- description
+
+### 2. Install a plugin
+
+From folder:
 
 ```bash
 toolbox plugin add ./my-plugin
 ```
 
-Install a compressed plugin:
+From archive:
 
 ```bash
 toolbox plugin add ./my-plugin.zip
 toolbox plugin add ./my-plugin.tar.gz
 ```
 
-Discover plugins from the plugins directory and sync them into SQLite:
+From URL:
+
+```bash
+toolbox plugin add https://example.com/my-plugin.tar.gz
+```
+
+When installing from URL, Toolbox previews manifest fields and asks for confirmation before install.
+
+### 3. Discover and list plugins
+
+Sync plugins from filesystem into SQLite metadata:
 
 ```bash
 toolbox plugin discover
 ```
 
-List plugins stored in SQLite:
+List plugins from SQLite:
 
 ```bash
 toolbox plugin list
 ```
 
-Remove an installed plugin:
+### 4. Run and remove plugins
+
+Remove plugin:
 
 ```bash
 toolbox plugin remove my-plugin
 ```
 
-### How Plugins Are Executed
-
-If a plugin does not define a `namespace`, it runs as a root command:
+Run root plugin:
 
 ```bash
 toolbox my-plugin
 ```
 
-If a plugin defines a `namespace`, it runs as a two-level command:
+Run namespaced plugin:
 
 ```bash
 toolbox dev my-plugin
 ```
 
-If you run only the namespace, Toolbox prints help for the plugins available in that group:
+Run only namespace to get namespace-level help:
 
 ```bash
 toolbox dev
 ```
 
-### Minimal Plugin Layout
+---
+
+## Plugin authoring
+
+### Minimal layout (`runtime.type = "executable"`)
 
 ```text
 my-plugin/
@@ -154,9 +165,7 @@ my-plugin/
     └── my-plugin
 ```
 
-### Manifest
-
-Example `manifest.json`:
+### Manifest example (`executable`)
 
 ```json
 {
@@ -173,27 +182,7 @@ Example `manifest.json`:
 }
 ```
 
-Relevant fields:
-
-- `id`: plugin identifier
-- `name`: human-readable name
-- `version`: plugin version
-- `namespace`: optional group
-- `description`: summary shown in help output
-- `runtime.type`: `executable` or `command`
-
-For `runtime.type = "executable"`:
-
-- use `runtime.entrypoint`
-- the executable must live inside the plugin directory
-
-For `runtime.type = "command"`:
-
-- use `runtime.command`
-- on Windows it runs with `powershell.exe -Command`
-- on Unix-like systems it runs with `/bin/sh -c`
-
-Example `command` plugin:
+### Manifest example (`command`)
 
 ```json
 {
@@ -204,28 +193,55 @@ Example `command` plugin:
   "namespace": "dev",
   "runtime": {
     "type": "command",
-    "command": "Write-Output 'hello from toolbox'"
+    "command": "echo hello from toolbox"
   }
 }
 ```
 
-## Database
+### Manifest rules (enforced)
 
-Toolbox uses SQLite to store plugin metadata.
+- Required: `schemaVersion`, `id`, `name`, `version`, `runtime.type`
+- `runtime.type` must be `executable` or `command`
+- For `executable`, `runtime.entrypoint` is required
+- For `command`, `runtime.command` is required
+- `id` and `namespace` pattern: `^[a-z0-9][a-z0-9-_]*$`
+- Reserved namespaces: `help`, `plugin`
+- `runtime.entrypoint` must stay inside plugin directory (path escape is rejected)
 
-Migrate the database:
+### Runtime behavior
+
+- `runtime.type = "executable"`: executes the plugin binary directly
+- `runtime.type = "command"`:
+  - Unix-like: `/bin/sh -c`
+  - Windows: `powershell.exe -NoProfile -NonInteractive -Command`
+
+Both runtime-defined args and user-provided CLI args are forwarded to execution.
+
+---
+
+## Database and REPL
+
+Toolbox stores plugin metadata in SQLite at:
+
+```text
+~/.config/toolbox/toolbox.db
+```
+
+The DB is opened and migrated automatically when Toolbox starts.
+
+Force migration manually:
 
 ```bash
 toolbox db migrate
 ```
 
-Open the built-in SQLite REPL:
+Open SQLite REPL:
 
 ```bash
 toolbox db repl
 ```
 
-Inside the REPL you can use regular SQL plus these dot commands:
+Supported REPL dot commands:
 
 - `.help`
 - `.tables`
@@ -233,11 +249,13 @@ Inside the REPL you can use regular SQL plus these dot commands:
 - `.indexes [table]`
 - `.count [table]`
 - `.dump [table]`
-- `.exit`
+- `.exit` / `.quit`
 
-## Paths Used by Toolbox
+---
 
-Toolbox stores its state in:
+## Storage paths
+
+Toolbox base directory:
 
 ```text
 ~/.config/toolbox
@@ -245,18 +263,20 @@ Toolbox stores its state in:
 
 Important paths:
 
-- installed plugins: `~/.config/toolbox/plugins`
-- SQLite database: `~/.config/toolbox/toolbox.db`
+- Plugins root: `~/.config/toolbox/plugins`
+- SQLite DB: `~/.config/toolbox/toolbox.db`
 
-On Windows this resolves under the user home directory as well, for example:
+Windows example:
 
 ```text
 C:\Users\<user>\.config\toolbox
 ```
 
+---
+
 ## Development
 
-Available targets:
+### Common targets
 
 ```bash
 make tidy
@@ -269,14 +289,28 @@ make clean
 make dist
 ```
 
-Run the CLI locally:
+Run locally with args:
 
 ```bash
-make run ARGS="help"
+make run ARGS="plugin list"
 ```
 
-## Notes
+Run one test:
 
-- `toolbox plugin discover` scans the plugins directory and syncs metadata into SQLite.
-- plugin execution is resolved from the filesystem, not from SQLite
-- plugins are validated from their `manifest.json`
+```bash
+go test ./internal/app -run TestResolvePluginTargetParsesExplicitNamespaceAndPlugin
+```
+
+### Build artifacts
+
+- Local binary: `bin/toolbox` (or `bin/toolbox.exe`)
+- Cross-platform release binaries: `dist/`
+- Build version comes from `VERSION` and is injected via linker flags
+
+---
+
+## Operational notes
+
+- Plugin execution resolves from the **filesystem**, not from SQLite.
+- `toolbox plugin discover` is the sync point from filesystem -> SQLite metadata.
+- If `plugin add` is run with a source path for an already-installed plugin, Toolbox can optionally remove the source path after prompting.

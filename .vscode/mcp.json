@@ -1,8 +1,34 @@
 {
+  "inputs": [
+    {
+      "id": "forgejoToken",
+      "type": "promptString",
+      "description": "Forgejo personal access token",
+      "password": true
+    }
+  ],
   "servers": {
     "github": {
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp/"
+    },
+    "forgejo": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-e",
+        "FORGEJOMCP_SERVER",
+        "-e",
+        "FORGEJOMCP_TOKEN",
+        "ronmi/forgejo-mcp",
+        "stdio"
+      ],
+      "env": {
+        "FORGEJOMCP_SERVER": "https://forgejo.gxlab.es",
+        "FORGEJOMCP_TOKEN": "${input:forgejoToken}"
+      }
     }
   }
 }
