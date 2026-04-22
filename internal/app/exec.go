@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"toolbox-cli/internal/config"
+	"toolbox-cli/internal/fsplugins"
 	"toolbox-cli/internal/plugin"
+	pluginruntime "toolbox-cli/internal/runtime"
 )
 
 func (a *App) ExecPlugin(ctx context.Context, argv []string) (int, error) {
@@ -12,10 +14,7 @@ func (a *App) ExecPlugin(ctx context.Context, argv []string) (int, error) {
 		return 1, fmt.Errorf("missing plugin command")
 	}
 
-	plugins, err := plugin.DiscoverPluginsFromFs(plugin.DiscoverOptions{
-		RootDir: config.PluginsDir(),
-		NowUnix: 0,
-	})
+	plugins, err := fsplugins.Discover(config.PluginsDir(), 0)
 	if err != nil {
 		return 1, err
 	}
@@ -31,7 +30,7 @@ func (a *App) ExecPlugin(ctx context.Context, argv []string) (int, error) {
 
 	for _, p := range plugins {
 		if p.Namespace == namespace && p.ID == id {
-			return plugin.Execute(ctx, p.Path, p.Manifest, pluginArgs)
+			return pluginruntime.Execute(ctx, p.Path, p.Manifest, pluginArgs)
 		}
 	}
 
