@@ -11,7 +11,7 @@ import (
 
 func (a *App) ExecPlugin(ctx context.Context, argv []string) (int, error) {
 	if len(argv) == 0 {
-		return 1, fmt.Errorf("missing plugin command")
+		return 1, fmt.Errorf("missing plugin command; run 'toolbox help' or 'toolbox plugin help' for usage")
 	}
 
 	plugins, err := fsplugins.Discover(config.PluginsDir(), 0)
@@ -35,10 +35,10 @@ func (a *App) ExecPlugin(ctx context.Context, argv []string) (int, error) {
 	}
 
 	if namespace != "" {
-		return 1, fmt.Errorf("plugin not found: %s %s", namespace, id)
+		return 1, fmt.Errorf("plugin not found: %s %s; run 'toolbox %s' to list namespace plugins or 'toolbox plugin discover' to refresh metadata", namespace, id, namespace)
 	}
 
-	return 1, fmt.Errorf("plugin not found: %s", id)
+	return 1, fmt.Errorf("plugin not found: %s; run 'toolbox plugin discover', then 'toolbox plugin list'", id)
 }
 
 func resolvePluginTarget(argv []string, plugins []plugin.Plugin) (namespace string, id string, args []string) {

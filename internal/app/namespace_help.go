@@ -44,5 +44,8 @@ func (a *App) printNamespaceHelp(namespace string, plugins []plugin.Plugin) erro
 		items,
 	)
 
+	ui.PrintMessage("Tip: run 'toolbox %s <plugin> --help' for plugin-specific flags.", namespace)
+	ui.PrintMessage("If a plugin is missing, run 'toolbox plugin discover' and try again.")
+
 	return nil
 }
