@@ -65,6 +65,7 @@ func runPluginsDiscover(ctx context.Context, application *app.App) int {
 	}
 
 	ui.PrintNames("Discovered Plugins", names)
+	ui.PrintMessage("Next: run 'toolbox plugin list' to inspect metadata, then execute with 'toolbox <namespace> <plugin> [arguments]'.")
 	return exitOK
 }
 
@@ -152,8 +153,9 @@ func runPluginsAdd(ctx context.Context, application *app.App, args []string) int
 
 		ui.PrintTablePanel("Plugin Manifest", []string{"Field", "Value"}, rows, "")
 
-		if !ui.Confirm("Install plugin?") {
-			ui.PrintMessage("Aborted")
+		confirmLabel := fmt.Sprintf("Install plugin %s (v%s) from downloaded archive?", manifest.ID, manifest.Version)
+		if !ui.Confirm(confirmLabel) {
+			ui.PrintMessage("Installation canceled.")
 			return exitError
 		}
 
@@ -167,6 +169,7 @@ func runPluginsAdd(ctx context.Context, application *app.App, args []string) int
 		}
 
 		ui.PrintNames("Installed Plugin", []string{installed.Name})
+		ui.PrintMessage("Next: run 'toolbox plugin discover' and 'toolbox plugin list' before execution.")
 		return exitOK
 	}
 
@@ -174,15 +177,14 @@ func runPluginsAdd(ctx context.Context, application *app.App, args []string) int
 	installed, err := application.AddPlugin(ctx, source, false)
 	if err != nil {
 		if errors.Is(err, app.ErrPluginAlreadyInstalled) {
-			// Plugin already installed — ask whether to delete the provided source to remove garbage.
-			if ui.Confirm(fmt.Sprintf("Plugin is already installed. Delete source %s to remove it?", source)) {
+			if ui.Confirm(fmt.Sprintf("Plugin is already installed. Delete source path '%s' to clean up this local copy?", source)) {
 				if removeErr := os.RemoveAll(source); removeErr != nil {
 					return failf("failed to delete source %s: %v", source, removeErr)
 				}
 				ui.PrintMessage("Deleted source: %s", source)
 				return exitOK
 			}
-			ui.PrintMessage("Source not deleted")
+			ui.PrintMessage("Source was kept.")
 			return exitError
 		}
 
@@ -190,6 +192,7 @@ func runPluginsAdd(ctx context.Context, application *app.App, args []string) int
 	}
 
 	ui.PrintNames("Installed Plugin", []string{installed.Name})
+	ui.PrintMessage("Next: run 'toolbox plugin discover' and 'toolbox plugin list' before execution.")
 	return exitOK
 }
 
@@ -212,10 +215,10 @@ func runPluginsInit(application *app.App, args []string) int {
 	nameDefault := humanizeName(idDefault)
 
 	// interactive prompts
-	namespace := ui.Prompt("namespace", nsDefault)
-	id := ui.Prompt("id", idDefault)
-	name := ui.Prompt("name", nameDefault)
-	description := ui.Prompt("description", "")
+	namespace := ui.Prompt("namespace (group)", nsDefault)
+	id := ui.Prompt("plugin id", idDefault)
+	name := ui.Prompt("display name", nameDefault)
+	description := ui.Prompt("description (optional)", "")
 
 	manifest := map[string]interface{}{
 		"id":          id,
@@ -229,9 +232,9 @@ func runPluginsInit(application *app.App, args []string) int {
 		return failf("failed to build manifest JSON: %v", err)
 	}
 
-	ui.PrintMessage("Is this correct?\n%s", string(manifestBytes))
-	if !ui.Confirm("Confirm") {
-		ui.PrintMessage("Aborted")
+	ui.PrintMessage("Review manifest draft:\n%s", string(manifestBytes))
+	if !ui.Confirm("Create plugin scaffold with this manifest?") {
+		ui.PrintMessage("Scaffold creation canceled.")
 		return exitError
 	}
 
@@ -246,6 +249,7 @@ func runPluginsInit(application *app.App, args []string) int {
 	}
 
 	ui.PrintMessage("Plugin scaffold created at %s", newPluginPath)
+	ui.PrintMessage("Next: edit manifest and runtime files, then run 'toolbox plugin add %s'.", newPluginPath)
 	return exitOK
 }
 
