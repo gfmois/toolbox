@@ -4,15 +4,13 @@ import (
 	"context"
 	"time"
 	"toolbox-cli/internal/config"
+	"toolbox-cli/internal/fsplugins"
 	"toolbox-cli/internal/plugin"
 	"toolbox-cli/internal/storage/sqlite"
 )
 
 func (a *App) DiscoverPlugins(ctx context.Context) ([]plugin.Plugin, error) {
-	plugins, err := plugin.DiscoverPluginsFromFs(plugin.DiscoverOptions{
-		RootDir: config.PluginsDir(),
-		NowUnix: time.Now().Unix(),
-	})
+	plugins, err := fsplugins.Discover(config.PluginsDir(), time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}

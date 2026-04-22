@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"toolbox-cli/internal/plugin"
 	"toolbox-cli/internal/ui"
@@ -9,64 +10,162 @@ import (
 
 func PrintHelp(version string, installedPlugins []plugin.Plugin) {
 	helpItems := []ui.HelpItem{
-		{Name: CommandHelp, Description: "print this help message"},
-		{Name: CommandPlugins, Description: "manage plugins"},
-		{Name: CommandDB, Description: "manage database"},
+		{Name: CommandPlugins, Description: "install, discover, list, and remove plugins"},
+		{Name: CommandDB, Description: "database migration and SQLite REPL"},
+		{Name: CommandUI, Description: "set or show UI preferences"},
+		{Name: CommandHelp, Description: "show this help"},
 	}
 
+	rootPluginIDs := make(map[string]struct{})
 	namespaces := make(map[string]struct{})
 	for _, installedPlugin := range installedPlugins {
 		if installedPlugin.Namespace == "" {
-			namespaces[strings.ToLower(strings.TrimSpace(installedPlugin.ID))] = struct{}{}
+			id := strings.ToLower(strings.TrimSpace(installedPlugin.ID))
+			if id != "" {
+				rootPluginIDs[id] = struct{}{}
+			}
 			continue
 		}
 
-		if _, ok := namespaces[installedPlugin.Namespace]; !ok {
-			namespaces[installedPlugin.Namespace] = struct{}{}
+		namespace := strings.ToLower(strings.TrimSpace(installedPlugin.Namespace))
+		if namespace != "" {
+			namespaces[namespace] = struct{}{}
 		}
 	}
 
-	for namespace := range namespaces {
+	rootIDs := sortedKeys(rootPluginIDs)
+	for _, id := range rootIDs {
 		helpItems = append(helpItems, ui.HelpItem{
-			Name: namespace,
+			Name:        id,
+			Description: "run installed root plugin",
 		})
 	}
 
-	ui.PrintHelp(fmt.Sprintf("%s v%s", "Toolbox", version), "toolbox <command> [arguments]", helpItems)
+	namespaceNames := sortedKeys(namespaces)
+	for _, namespace := range namespaceNames {
+		helpItems = append(helpItems, ui.HelpItem{
+			Name:        namespace,
+			Description: "show namespace plugins (then run: toolbox " + namespace + " <plugin> [arguments])",
+		})
+	}
+
+	ui.PrintCommandReference(
+		fmt.Sprintf("%s v%s", "Toolbox", version),
+		"Usage: toolbox <command> [arguments]",
+		helpItems,
+		[]string{
+			"Typical plugin workflow: toolbox plugin add <source>, toolbox plugin discover, toolbox plugin list, toolbox <namespace> <plugin> [arguments].",
+			"Use toolbox <namespace> to list plugins in a namespace.",
+		},
+	)
 }
 
 func PrintPluginsHelp() {
-	ui.PrintHelp("Plugins", "toolbox plugin <command> [arguments]", []ui.HelpItem{
-		{Name: CommandHelp, Description: "print this help message"},
-		{Name: CommandPluginsDiscover, Description: "scan the filesystem for plugins"},
-		{Name: CommandPluginsList, Description: "print discovered plugins from sqlite"},
-		{Name: CommandPluginsAdd, Description: "install a plugin from a directory, a URL to an archive, or a zip/tar.gz archive"},
-		{Name: CommandPluginsInit, Description: "create a new plugin scaffold"},
-		{Name: CommandPluginsRemove, Description: "remove an installed plugin by id"},
-	})
+	ui.PrintCommandReference(
+		"Plugins",
+		"Usage: toolbox plugin <command> [arguments]",
+		[]ui.HelpItem{
+			{Name: CommandPluginsAdd, Description: "install from a directory, local archive, or archive URL"},
+			{Name: CommandPluginsDiscover, Description: "scan installed plugin files and sync SQLite metadata"},
+			{Name: CommandPluginsList, Description: "list plugins currently stored in SQLite"},
+			{Name: CommandPluginsRemove, Description: "remove an installed plugin by id"},
+			{Name: CommandPluginsInit, Description: "create a new plugin scaffold interactively"},
+			{Name: CommandHelp, Description: "show plugin command help"},
+		},
+		[]string{
+			"Typical flow: add -> discover -> list -> run.",
+			"Run plugin commands with toolbox <namespace> <plugin> [arguments] or toolbox <plugin> [arguments] for root plugins.",
+		},
+	)
 }
 
 func PrintPluginsAddHelp() {
-	ui.PrintHelp("Plugins Add", "toolbox plugin add <source>", []ui.HelpItem{
-		{Name: "<source>", Description: "path to a plugin directory or a URL/local .zip/.tar.gz archive containing manifest.json"},
-	})
+	ui.PrintCommandReference(
+		"Plugins Add",
+		"Usage: toolbox plugin add <source>",
+		[]ui.HelpItem{
+			{Name: "<source>", Description: "plugin directory, local .zip/.tar.gz/.tgz archive, or archive URL with manifest.json"},
+		},
+		[]string{
+			"Examples: toolbox plugin add ./my-plugin, toolbox plugin add ./my-plugin.zip, toolbox plugin add https://example.com/my-plugin.tgz.",
+			"After adding a plugin, run toolbox plugin discover and toolbox plugin list to refresh and verify metadata.",
+		},
+	)
 }
 
 func PrintPluginsInitHelp() {
-	ui.PrintHelp("Plugins Init", "toolbox plugin init <target-dir>", []ui.HelpItem{})
+	ui.PrintCommandReference(
+		"Plugins Init",
+		"Usage: toolbox plugin init <target-dir>",
+		[]ui.HelpItem{
+			{Name: "<target-dir>", Description: "directory where the plugin scaffold and manifest.json will be created"},
+		},
+		[]string{
+			"You will be prompted for namespace, plugin id, name, and description.",
+			"Press Enter to accept defaults shown in brackets.",
+		},
+	)
 }
 
 func PrintPluginsRemoveHelp() {
-	ui.PrintHelp("Plugins Remove", "toolbox plugin remove <plugin-id>", []ui.HelpItem{
-		{Name: "<plugin-id>", Description: "plugin id from 'toolbox plugin list'"},
-		{Name: "example", Description: "toolbox plugin remove my-plugin"},
-		{Name: "note", Description: "this removes plugin files and sqlite record"},
-	})
+	ui.PrintCommandReference(
+		"Plugins Remove",
+		"Usage: toolbox plugin remove <plugin-id>",
+		[]ui.HelpItem{
+			{Name: "<plugin-id>", Description: "plugin id from toolbox plugin list"},
+		},
+		[]string{
+			"Example: toolbox plugin remove my-plugin.",
+			"This removes plugin files and the SQLite metadata record.",
+		},
+	)
 }
 
 func PrintDBHelp(version string) {
-	ui.PrintHelp(fmt.Sprintf("Toolbox DB v%s", version), "toolbox db <command> [arguments]", []ui.HelpItem{
-		{Name: CommandHelp, Description: "print this help message"},
-		{Name: CommandDBMigrate, Description: "migrate the database to the latest version"},
-	})
+	ui.PrintCommandReference(
+		fmt.Sprintf("Toolbox DB v%s", version),
+		"Usage: toolbox db <command> [arguments]",
+		[]ui.HelpItem{
+			{Name: CommandDBMigrate, Description: "migrate the database to the latest version"},
+			{Name: CommandDbREPL, Description: "open interactive SQLite terminal"},
+			{Name: CommandHelp, Description: "show database help"},
+		},
+		nil,
+	)
+}
+
+func PrintUIHelp(version string) {
+	ui.PrintCommandReference(
+		fmt.Sprintf("Toolbox UI v%s", version),
+		"Usage: toolbox ui <command> [arguments]",
+		[]ui.HelpItem{
+			{Name: CommandUIPalette, Description: "set or show the active UI palette"},
+			{Name: CommandHelp, Description: "show UI help"},
+		},
+		nil,
+	)
+}
+
+func PrintUIPaletteHelp(availablePalettes []string) {
+	items := []ui.HelpItem{
+		{Name: "<palette>", Description: "one of: " + strings.Join(availablePalettes, ", ")},
+		{Name: "list", Description: "print available palettes"},
+		{Name: CommandUIPaletteAlias1, Description: "alias of palette"},
+		{Name: CommandUIPaletteAlias2, Description: "alias of palette"},
+	}
+	ui.PrintCommandReference(
+		"UI Palette",
+		"Usage: toolbox ui palette <palette>",
+		items,
+		nil,
+	)
+}
+
+func sortedKeys(values map[string]struct{}) []string {
+	out := make([]string, 0, len(values))
+	for value := range values {
+		out = append(out, value)
+	}
+	sort.Strings(out)
+	return out
 }

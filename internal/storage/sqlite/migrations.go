@@ -11,7 +11,11 @@ func migrate(ctx context.Context, db *sql.DB, force bool) error {
 		return err
 	}
 
-	if v == 0 || force {
+	if force {
+		v = 0
+	}
+
+	if v < 1 {
 		if _, err := db.ExecContext(ctx, `
 			CREATE TABLE IF NOT EXISTS plugin (
 				id TEXT PRIMARY KEY,
@@ -25,6 +29,19 @@ func migrate(ctx context.Context, db *sql.DB, force bool) error {
 				summary TEXT
 			);
 			PRAGMA user_version = 1;
+		`); err != nil {
+			return err
+		}
+		v = 1
+	}
+
+	if v < 2 {
+		if _, err := db.ExecContext(ctx, `
+			CREATE TABLE IF NOT EXISTS settings (
+				key   TEXT PRIMARY KEY,
+				value TEXT NOT NULL
+			);
+			PRAGMA user_version = 2;
 		`); err != nil {
 			return err
 		}

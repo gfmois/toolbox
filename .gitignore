@@ -5,3 +5,4 @@ bin
 -p
 .idea
 .idea/*
+.vscode/settings.json

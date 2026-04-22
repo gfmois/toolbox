@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<project version="4">
-  <component name="DataSourcePerFileMappings">
-    <file url="file://$PROJECT_DIR$/internal/command/db_repl.go" value="ce0aeff6-f750-47f9-bd4c-58ec1ef88a3c" />
-    <file url="file://$PROJECT_DIR$/internal/storage/sqlite/plugins_repo.go" value="ce0aeff6-f750-47f9-bd4c-58ec1ef88a3c" />
-  </component>
-</project>
