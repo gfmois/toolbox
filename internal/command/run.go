@@ -24,6 +24,10 @@ func Run(args []string) int {
 	}
 
 	application := app.NewApp(db)
+	if err := applyStoredUIPalette(ctx, application); err != nil {
+		return fail(err)
+	}
+
 	pluginsInstalled, err := listInstalledPlugins(ctx, application)
 
 	// parse and apply verbosity flags (--quiet, --verbose)
@@ -55,6 +59,8 @@ func Run(args []string) int {
 		return exitOK
 	case cli.CommandDB:
 		return runDB(ctx, version, application, args[1:])
+	case cli.CommandUI:
+		return runUI(ctx, version, application, args[1:])
 	case cli.CommandPlugins:
 		return runPlugins(ctx, application, args[1:])
 	default:
@@ -86,4 +92,24 @@ func listInstalledPlugins(ctx context.Context, application *app.App) ([]plugin.P
 	}
 
 	return sqlite.ListPlugins(ctx, application.DB.SQL)
+}
+
+func applyStoredUIPalette(ctx context.Context, application *app.App) error {
+	if application.DB == nil {
+		return nil
+	}
+
+	palette, found, err := sqlite.GetSetting(ctx, application.DB.SQL, sqlite.SettingKeyUIPalette)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return nil
+	}
+
+	if err := ui.SetPalette(palette); err != nil {
+		ui.PrintWarning("invalid saved UI palette %q; using default", palette)
+	}
+
+	return nil
 }

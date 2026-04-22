@@ -4,6 +4,7 @@ const (
 	CommandHelp    = "help"
 	CommandPlugins = "plugin"
 	CommandDB      = "db"
+	CommandUI      = "ui"
 
 	CommandPluginsDiscover = "discover"
 	CommandPluginsList     = "list"
@@ -13,4 +14,8 @@ const (
 
 	CommandDBMigrate = "migrate"
 	CommandDbREPL    = "repl"
+
+	CommandUIPalette        = "palette"
+	CommandUIPaletteAlias1  = "pallete"
+	CommandUIPaletteAlias2  = "pallette"
 )

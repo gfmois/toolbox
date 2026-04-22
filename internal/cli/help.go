@@ -12,6 +12,7 @@ func PrintHelp(version string, installedPlugins []plugin.Plugin) {
 		{Name: CommandHelp, Description: "print this help message"},
 		{Name: CommandPlugins, Description: "manage plugins"},
 		{Name: CommandDB, Description: "manage database"},
+		{Name: CommandUI, Description: "manage user interface preferences"},
 	}
 
 	namespaces := make(map[string]struct{})
@@ -69,4 +70,21 @@ func PrintDBHelp(version string) {
 		{Name: CommandHelp, Description: "print this help message"},
 		{Name: CommandDBMigrate, Description: "migrate the database to the latest version"},
 	})
+}
+
+func PrintUIHelp(version string) {
+	ui.PrintHelp(fmt.Sprintf("Toolbox UI v%s", version), "toolbox ui <command> [arguments]", []ui.HelpItem{
+		{Name: CommandHelp, Description: "print this help message"},
+		{Name: CommandUIPalette, Description: "set or show the active UI palette"},
+	})
+}
+
+func PrintUIPaletteHelp(availablePalettes []string) {
+	items := []ui.HelpItem{
+		{Name: "<palette>", Description: "one of: " + strings.Join(availablePalettes, ", ")},
+		{Name: "list", Description: "print available palettes"},
+		{Name: CommandUIPaletteAlias1, Description: "alias of palette"},
+		{Name: CommandUIPaletteAlias2, Description: "alias of palette"},
+	}
+	ui.PrintHelp("UI Palette", "toolbox ui palette <palette>", items)
 }
