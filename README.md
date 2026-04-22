@@ -24,6 +24,7 @@ Installed plugins can be executed as native `toolbox` commands.
 
 - Go **1.25+**
 - `make` (optional, but recommended for common tasks)
+- `golang.org/x/term` (vendored — required for terminal width/TTY detection)
 
 ---
 
@@ -54,6 +55,7 @@ bin/toolbox.exe
 toolbox help
 toolbox plugin help
 toolbox db help
+toolbox ui help
 toolbox --version
 ```
 
@@ -309,8 +311,84 @@ go test ./internal/app -run TestResolvePluginTargetParsesExplicitNamespaceAndPlu
 
 ---
 
+## Internal architecture
+
+Toolbox is organized into the following internal packages:
+
+| Package | Responsibility |
+|---|---|
+| `internal/app` | Use cases: plugin add, discover, remove, exec |
+| `internal/command` | CLI command handlers and output helpers |
+| `internal/fsplugins` | Filesystem operations: discover, copy, extract, source resolution |
+| `internal/plugin` | Domain model: manifest, validation, archive, path safety |
+| `internal/runtime` | Plugin runtime resolution and execution (`executable` / `command`) |
+| `internal/storage/sqlite` | SQLite-backed plugin metadata persistence |
+| `internal/ui` | Rendering, theming, prompts, and output contract |
+| `internal/config` | Configuration loading |
+| `internal/cli` | CLI constants and help formatting |
+| `internal/scaffold` | Plugin scaffold templates |
+
+### Output contract (`internal/command`)
+
+All command handlers share a common output contract defined in `internal/command/output.go`:
+
+- `exitOK` / `exitError` — standard exit codes
+- `fail(err)` — prints error via `ui.PrintError` and returns `exitError`
+- `failf(format, args...)` — formats and prints error, returns `exitError`
+
+### Color palette
+
+Toolbox ships three built-in color palettes and lets you switch between them. The active palette is persisted to SQLite and restored automatically on every run.
+
+List available palettes:
+
+```bash
+toolbox ui palette list
+```
+
+Set a palette:
+
+```bash
+toolbox ui palette default
+toolbox ui palette dracula
+toolbox ui palette solarized
+```
+
+Show the currently active palette:
+
+```bash
+toolbox ui palette
+```
+
+| Palette | Style |
+|---|---|
+| `default` | Blue/teal — matches the original output style |
+| `dracula` | Purple/pink — inspired by the Dracula color scheme |
+| `solarized` | Warm yellow/green/cyan — inspired by Solarized |
+
+The choice is stored in SQLite under the `ui.palette` settings key and loaded transparently at startup. If a stored palette name becomes invalid, Toolbox falls back to `default` with a warning.
+
+### Responsive UI (`internal/ui`)
+
+The UI layer detects terminal width and TTY state at render time and applies one of three layout profiles automatically:
+
+| Profile | Width |
+|---|---|
+| `compact` | < 80 columns |
+| `comfort` | 80 – 119 columns |
+| `wide` | ≥ 120 columns |
+
+- **No-TTY / `NO_COLOR`**: output is rendered without ANSI color codes or box-drawing borders.
+- **Compact mode**: tables fall back to key/value block layout; padding and decorative borders are reduced.
+- **Help, list, table panel, names, errors, warnings, debug messages** all respect the active layout profile.
+- **SQLite REPL**: header and prompts are responsive (`REPLHeader`, `REPLPrompts`); `.indexes` and `.count` output uses the same table renderer.
+
+---
+
 ## Operational notes
 
 - Plugin execution resolves from the **filesystem**, not from SQLite.
 - `toolbox plugin discover` is the sync point from filesystem -> SQLite metadata.
 - If `plugin add` is run with a source path for an already-installed plugin, Toolbox can optionally remove the source path after prompting.
+- Plugin install from a URL shows a manifest preview and requires confirmation before proceeding.
+- The REPL `.indexes` and `.count` dot commands accept an optional table name argument.
