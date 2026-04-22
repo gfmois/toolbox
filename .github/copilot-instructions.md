@@ -54,7 +54,7 @@
   - `command` runs through shell (`/bin/sh -c` on Unix, `powershell.exe -Command` on Windows).
 - **Output/UX convention:** use `internal/ui` helpers (`PrintError`, `PrintWarning`, `PrintMessage`, table/list helpers) and respect global verbosity.
 - **Namespace command UX:** a single token matching a namespace (e.g. `toolbox dev`) shows namespace help instead of executing a plugin.
-- **Versioning/release convention:** `VERSION` is authoritative for release versioning; `make build` injects it into `internal/config.version`, and Forgejo workflows bump patch on `develop` and publish artifacts from `main`.
+- **Versioning/release convention:** `VERSION` is authoritative for release versioning; `make build` injects it into `internal/config.version`, Forgejo workflows bump patch on `develop`, and `main` publishes binary artifacts to both Forgejo releases and a GitHub mirror repository.
 - **Path-sensitive tests convention:** tests touching config paths set `HOME`/`USERPROFILE` to temp dirs instead of writing to real user config paths.
 
 ## MCP server setup in this repo

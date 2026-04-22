@@ -55,9 +55,12 @@ bin/toolbox.exe
 toolbox help
 toolbox plugin help
 toolbox db help
+toolbox db repl
 toolbox ui help
 toolbox --version
 ```
+
+Top-level help is workflow-oriented and includes discovered namespaces and root plugins so you can jump directly to execution commands.
 
 ### Global flags
 
@@ -86,10 +89,12 @@ toolbox plugin init ./my-plugin
 
 `plugin init` is interactive and asks for:
 
-- namespace (default: `dev`)
-- id
-- name
-- description
+- namespace (group) (default: `dev`)
+- plugin id
+- display name
+- description (optional)
+
+After review and confirmation, Toolbox writes the scaffold and prints the next suggested command (`toolbox plugin add <target-dir>`).
 
 ### 2. Install a plugin
 
@@ -112,7 +117,14 @@ From URL:
 toolbox plugin add https://example.com/my-plugin.tar.gz
 ```
 
-When installing from URL, Toolbox previews manifest fields and asks for confirmation before install.
+When installing from URL, Toolbox previews manifest fields and asks for explicit confirmation before install.
+
+After a successful install, Toolbox prints the next recommended flow:
+
+```bash
+toolbox plugin discover
+toolbox plugin list
+```
 
 ### 3. Discover and list plugins
 
@@ -127,6 +139,8 @@ List plugins from SQLite:
 ```bash
 toolbox plugin list
 ```
+
+`toolbox plugin discover` also prints guidance for running discovered plugins using namespace syntax.
 
 ### 4. Run and remove plugins
 
@@ -152,6 +166,17 @@ Run only namespace to get namespace-level help:
 
 ```bash
 toolbox dev
+```
+
+Namespace help includes plugin summaries plus tips for plugin-specific flags and metadata refresh.
+
+Typical end-to-end workflow:
+
+```bash
+toolbox plugin add <source>
+toolbox plugin discover
+toolbox plugin list
+toolbox <namespace> <plugin> [arguments]
 ```
 
 ---
@@ -303,11 +328,31 @@ Run one test:
 go test ./internal/app -run TestResolvePluginTargetParsesExplicitNamespaceAndPlugin
 ```
 
+### Coverage notes (refactored UX)
+
+- Help discoverability and ordering coverage:
+  - `go test ./internal/cli -run TestPrintPluginsHelpIncludesWorkflowGuidance`
+  - `go test ./internal/cli -run TestPrintHelpSortsRootPluginsAndNamespaces`
+- Plugin execution guidance coverage:
+  - `go test ./internal/app -run TestExecPluginReturnsGuidanceWhenCommandMissing`
+  - `go test ./internal/app -run TestExecPluginReturnsGuidanceWhenRootPluginNotFound`
+  - `go test ./internal/app -run TestExecPluginReturnsGuidanceWhenNamespacedPluginNotFound`
+
 ### Build artifacts
 
 - Local binary: `bin/toolbox` (or `bin/toolbox.exe`)
 - Cross-platform release binaries: `dist/`
 - Build version comes from `VERSION` and is injected via linker flags
+
+### Release automation
+
+- Pushes to `develop` bump patch version in `VERSION`.
+- Pushes to `main` build release artifacts and publish:
+  - Forgejo release assets (source repo release)
+  - GitHub release assets in a mirror repository (binary distribution)
+- Required release secrets for mirror publishing:
+  - `GH_RELEASE_TOKEN` (GitHub token with release upload permission)
+  - `GH_RELEASE_REPOSITORY` (target repository in `owner/repo` format)
 
 ---
 
