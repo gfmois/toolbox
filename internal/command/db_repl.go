@@ -14,10 +14,13 @@ import (
 )
 
 func runSQLiteTerminal(ctx context.Context, app *app.App, dbPath string) (int, error) {
-	ui.PrintMessage("ToolBox SQLite Terminal - %s", dbPath)
-	ui.PrintMessage("Write .help to see commands. Ctrl+D or .exit to exit")
+	title, subtitle := ui.REPLHeader(dbPath)
+	ui.PrintMessage("%s", title)
+	ui.PrintMessage("%s", subtitle)
 
-	rl, err := readline.New("sqlite> ")
+	mainPrompt, continuationPrompt := ui.REPLPrompts()
+
+	rl, err := readline.New(mainPrompt)
 	if err != nil {
 		return 1, fmt.Errorf("failed to init readline: %v", err)
 	}
@@ -48,13 +51,13 @@ func runSQLiteTerminal(ctx context.Context, app *app.App, dbPath string) (int, e
 
 		multiline.WriteString(line + " ")
 		if !strings.HasSuffix(line, ";") {
-			rl.SetPrompt("   ...> ")
+			rl.SetPrompt(continuationPrompt)
 			continue
 		}
 
 		query := strings.TrimSpace(multiline.String())
 		multiline.Reset()
-		rl.SetPrompt("sqlite> ")
+		rl.SetPrompt(mainPrompt)
 
 		if err := executeQuery(ctx, app, query); err != nil {
 			return 1, fmt.Errorf("failed to execute query: %v", err)
@@ -193,14 +196,16 @@ func handleIndexesCommand(ctx context.Context, app *app.App, filter string) erro
 	rows, _ := app.DB.SQL.QueryContext(ctx, query)
 	defer rows.Close()
 
+	data := make([][]string, 0)
 	for rows.Next() {
 		var name, table string
 		if err := rows.Scan(&name, &table); err != nil {
 			return fmt.Errorf("failed scanning index: %v", err)
 		}
-		ui.PrintMessage("	%s (in %s)", name, table)
+		data = append(data, []string{name, table})
 	}
 
+	ui.PrintTablePanel("Indexes", []string{"Name", "Table"}, data, fmt.Sprintf("%d index(es)", len(data)))
 	return nil
 }
 
@@ -218,6 +223,7 @@ func handleCountCommand(ctx context.Context, app *app.App, tables []string) erro
 		}
 	}
 
+	data := make([][]string, 0, len(tables))
 	for _, table := range tables {
 		var count int
 		query := fmt.Sprintf("SELECT COUNT(*) FROM \"%s\"", table)
@@ -231,9 +237,10 @@ func handleCountCommand(ctx context.Context, app *app.App, tables []string) erro
 			}
 		}
 		rows.Close()
-		ui.PrintMessage("	%-30s %d rows", table, count)
+		data = append(data, []string{table, fmt.Sprintf("%d", count)})
 	}
 
+	ui.PrintTablePanel("Row Counts", []string{"Table", "Rows"}, data, fmt.Sprintf("%d table(s)", len(data)))
 	return nil
 }
 
