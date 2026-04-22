@@ -11,36 +11,33 @@ import (
 func runDB(ctx context.Context, version string, application *app.App, args []string) int {
 	if len(args) == 0 {
 		cli.PrintDBHelp(version)
-		return 0
+		return exitOK
 	}
 
 	switch args[0] {
 	case cli.CommandHelp:
 		cli.PrintDBHelp(version)
-		return 0
+		return exitOK
 	case cli.CommandDBMigrate:
 		if application.DB == nil {
-			ui.PrintError("sqlite is disabled")
-			return 1
+			return failf("sqlite is disabled")
 		}
 
 		if err := application.DB.Migrate(ctx); err != nil {
-			ui.PrintError("%v", err)
-			return 1
+			return fail(err)
 		}
 
 		ui.PrintMessage("Database migrated!")
-		return 0
+		return exitOK
 	case cli.CommandDbREPL:
 		status, err := runSQLiteTerminal(ctx, application, config.DBPath())
 		if err != nil {
-			ui.PrintError("%v", err)
-			return 1
+			return fail(err)
 		}
 
 		return status
 	default:
 		cli.PrintDBHelp(version)
-		return 1
+		return exitError
 	}
 }
