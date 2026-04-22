@@ -255,13 +255,13 @@ jobs:
             "${API}/repos/${REPO}/releases" \
             -d "$(cat <<EOF
           {
-            \"tag_name\": \"${TAG}\",
-            \"target_commitish\": \"main\",
-            \"name\": \"${TAG}\",
-            \"body\": \"${NOTES}\",
-            \"draft\": false,
-            \"prerelease\": false,
-            \"generate_release_notes\": false
+            "tag_name": "${TAG}",
+            "target_commitish": "main",
+            "name": "${TAG}",
+            "body": "${NOTES}",
+            "draft": false,
+            "prerelease": false,
+            "generate_release_notes": false
           }
           EOF
           )")
