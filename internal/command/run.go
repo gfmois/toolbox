@@ -14,8 +14,7 @@ import (
 func Run(args []string) int {
 	version, err := config.Version()
 	if err != nil {
-		ui.PrintError("could not read toolbox version: %v", err)
-		return 1
+		return failf("could not read toolbox version: %v", err)
 	}
 
 	ctx := context.Background()
@@ -26,7 +25,7 @@ func Run(args []string) int {
 
 	application := app.NewApp(db)
 	pluginsInstalled, err := listInstalledPlugins(ctx, application)
-	
+
 	// parse and apply verbosity flags (--quiet, --verbose)
 	args, v := parseVerbosityFlags(args)
 	ui.SetVerbosity(v)
@@ -35,26 +34,25 @@ func Run(args []string) int {
 		switch args[0] {
 		case "--version":
 			ui.PrintMessage("%s", version)
-			return 0
+			return exitOK
 		case "--help":
 			cli.PrintHelp(version, pluginsInstalled)
-			return 0
+			return exitOK
 		}
 	}
 
 	if len(args) == 0 {
 		if err != nil {
-			ui.PrintError("%v", err)
-			return 1
+			return fail(err)
 		}
 		cli.PrintHelp(version, pluginsInstalled)
-		return 0
+		return exitOK
 	}
 
 	switch strings.ToLower(args[0]) {
 	case cli.CommandHelp:
 		cli.PrintHelp(version, pluginsInstalled)
-		return 0
+		return exitOK
 	case cli.CommandDB:
 		return runDB(ctx, version, application, args[1:])
 	case cli.CommandPlugins:
