@@ -254,13 +254,47 @@ Toolbox stores plugin metadata in SQLite at:
 ~/.config/toolbox/toolbox.db
 ```
 
-The DB is opened and migrated automatically when Toolbox starts.
-
-Force migration manually:
+The DB is opened when Toolbox starts. Non-breaking migrations are applied
+automatically, but a breaking migration that changes the plugin schema to use
+the composite key `(namespace,id)` is not applied on startup. Run the
+migration explicitly with:
 
 ```bash
 toolbox db migrate
 ```
+
+What `toolbox db migrate` does
+
+- Creates a consistent, timestamped backup of the DB at
+  `~/.config/toolbox/toolbox.db.bak.YYYYMMDDTHHMMSS` before making changes.
+- Converts the plugin table to support namespaced IDs and migrates existing
+  rows. Rows without a namespace are moved into the `local` namespace.
+- Moves any plugin directories found directly under the plugins root
+  (`~/.config/toolbox/plugins/<id>`) into `~/.config/toolbox/plugins/local/<id>`
+  and updates the DB `path` column accordingly. If `local/<id>` already
+  exists the move is skipped and a warning is printed.
+
+Recommended steps before migrating:
+
+```bash
+# optional extra manual backup
+cp ~/.config/toolbox/toolbox.db ~/.config/toolbox/toolbox.db.manual.bak
+# run the explicit migration (this also creates an automatic backup)
+toolbox db migrate
+```
+
+Rollback (if you need to revert): restore the backup and move directories
+back manually:
+
+```bash
+# restore DB from automatic backup
+cp ~/.config/toolbox/toolbox.db.bak.<TIMESTAMP> ~/.config/toolbox/toolbox.db
+# move plugin directories back if needed
+mv ~/.config/toolbox/plugins/local/<id> ~/.config/toolbox/plugins/<id>
+```
+
+After migration, namespaced plugins live at `~/.config/toolbox/plugins/<namespace>/<id>`;
+previous root plugins will be under `local/<id>`.
 
 Open SQLite REPL:
 

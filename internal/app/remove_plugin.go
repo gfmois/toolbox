@@ -16,12 +16,26 @@ func (a *App) RemovePlugin(ctx context.Context, pluginId string) error {
 		return fmt.Errorf("plugin id is required")
 	}
 
-	if pluginID == "." || pluginID == ".." || strings.ContainsAny(pluginID, `/\`) {
+	// allow namespaced id in the form "namespace/id" or plain "id"
+	if pluginID == "." || pluginID == ".." || strings.Contains(pluginID, `\\`) {
 		return fmt.Errorf("invalid plugin id: %s", pluginID)
+	}
+	if strings.Contains(pluginID, "/") {
+		parts := strings.SplitN(pluginID, "/", 2)
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" || parts[0] == "." || parts[1] == ".." {
+			return fmt.Errorf("invalid plugin id: %s", pluginID)
+		}
 	}
 
 	pluginsRoot := filepath.Clean(config.PluginsDir())
-	pluginDir := filepath.Join(pluginsRoot, pluginID)
+	// determine filesystem path: support namespaced directories
+	var pluginDir string
+	if strings.Contains(pluginID, "/") {
+		parts := strings.SplitN(pluginID, "/", 2)
+		pluginDir = filepath.Join(pluginsRoot, parts[0], parts[1])
+	} else {
+		pluginDir = filepath.Join(pluginsRoot, pluginID)
+	}
 	cleanPluginDir := filepath.Clean(pluginDir)
 
 	rel, err := filepath.Rel(pluginsRoot, cleanPluginDir)

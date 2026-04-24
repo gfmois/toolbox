@@ -295,5 +295,8 @@ func formatStoredPluginName(p plugin.Plugin) string {
 		version = *p.Version
 	}
 
+	if p.Namespace != "" {
+		return fmt.Sprintf("%s (%s/%s - v%s)", p.Name, p.Namespace, p.ID, version)
+	}
 	return fmt.Sprintf("%s (%s - v%s)", p.Name, p.ID, version)
 }
