@@ -18,12 +18,10 @@ type PluginRecord struct {
 }
 
 func NewPluginRecord(p plugin.Plugin) PluginRecord {
-	var namespace sql.NullString
-	if p.Namespace != "" {
-		namespace = sql.NullString{
-			String: p.Namespace,
-			Valid:  true,
-		}
+	// always store namespace as a valid string (empty string for root plugins)
+	namespace := sql.NullString{
+		String: p.Namespace,
+		Valid:  true,
 	}
 
 	var version sql.NullString

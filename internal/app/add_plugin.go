@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"os"
 	"path/filepath"
 	"toolbox-cli/internal/config"
@@ -30,9 +31,16 @@ func (a *App) AddPlugin(ctx context.Context, sourceDir string, force bool) (plug
 		return plugin.Plugin{}, err
 	}
 
-	destDir := filepath.Join(config.PluginsDir(), manifest.ID)
-	if err := os.MkdirAll(config.PluginsDir(), 0o755); err != nil {
+	pluginsRoot := config.PluginsDir()
+	if err := os.MkdirAll(pluginsRoot, 0o755); err != nil {
 		return plugin.Plugin{}, fmt.Errorf("create plugins root dir: %w", err)
+	}
+
+	var destDir string
+	if strings.TrimSpace(manifest.Namespace) == "" {
+		destDir = filepath.Join(pluginsRoot, manifest.ID)
+	} else {
+		destDir = filepath.Join(pluginsRoot, manifest.Namespace, manifest.ID)
 	}
 
 	cleanSource := filepath.Clean(pluginDir)
