@@ -88,7 +88,7 @@ func migrate(ctx context.Context, db *sql.DB, force bool) error {
 		if exists > 0 {
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO plugin_new(namespace, id, name, path, mtime, size, last_seen, version, summary)
-				SELECT COALESCE(namespace, ''), id, name, path, mtime, size, last_seen, version, summary FROM plugin;
+				SELECT COALESCE(NULLIF(namespace, ''), 'local'), id, name, path, mtime, size, last_seen, version, summary FROM plugin;
 			`); err != nil {
 				_ = tx.Rollback()
 				return err
