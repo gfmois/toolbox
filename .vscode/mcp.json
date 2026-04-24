@@ -29,6 +29,13 @@
         "FORGEJOMCP_SERVER": "https://forgejo.gxlab.es",
         "FORGEJOMCP_TOKEN": "${input:forgejoToken}"
       }
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "headers": {
+        "CONTEXT7_API_KEY": "ctx7sk-4d37ccd7-5d42-4763-8723-964608b68d82"
+      }
     }
   }
 }
