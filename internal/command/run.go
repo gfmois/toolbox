@@ -63,6 +63,8 @@ func Run(args []string) int {
 		return runUI(ctx, version, application, args[1:])
 	case cli.CommandPlugins:
 		return runPlugins(ctx, application, args[1:])
+	case cli.CommandSelf:
+		return runSelf(version, args[1:])
 	default:
 		return runPluginExec(ctx, application, args)
 	}
