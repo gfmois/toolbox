@@ -15,7 +15,10 @@ const (
 	CommandDBMigrate = "migrate"
 	CommandDbREPL    = "repl"
 
-	CommandUIPalette        = "palette"
-	CommandUIPaletteAlias1  = "pallete"
-	CommandUIPaletteAlias2  = "pallette"
+	CommandSelf       = "self"
+	CommandSelfUpdate = "update"
+
+	CommandUIPalette       = "palette"
+	CommandUIPaletteAlias1 = "pallete"
+	CommandUIPaletteAlias2 = "pallette"
 )

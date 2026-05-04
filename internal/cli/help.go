@@ -13,6 +13,7 @@ func PrintHelp(version string, installedPlugins []plugin.Plugin) {
 		{Name: CommandPlugins, Description: "install, discover, list, and remove plugins"},
 		{Name: CommandDB, Description: "database migration and SQLite REPL"},
 		{Name: CommandUI, Description: "set or show UI preferences"},
+		{Name: CommandSelf, Description: "check for updates and self-update"},
 		{Name: CommandHelp, Description: "show this help"},
 	}
 
@@ -158,6 +159,22 @@ func PrintUIPaletteHelp(availablePalettes []string) {
 		"Usage: toolbox ui palette <palette>",
 		items,
 		nil,
+	)
+}
+
+func PrintSelfHelp(version string) {
+	ui.PrintCommandReference(
+		fmt.Sprintf("Toolbox Self v%s", version),
+		"Usage: toolbox self <command> [arguments]",
+		[]ui.HelpItem{
+			{Name: CommandSelfUpdate, Description: "check for updates and update to the latest release"},
+			{Name: CommandHelp, Description: "show self help"},
+		},
+		[]string{
+			"Run 'toolbox self update' to check for and install the latest version.",
+			"Use 'toolbox self update --version vX.Y.Z' to update to a specific release.",
+			"Releases are downloaded from GitHub and verified with SHA256 checksums.",
+		},
 	)
 }
 
